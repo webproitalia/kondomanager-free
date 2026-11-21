@@ -9,9 +9,13 @@
 
         <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
 
-        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
-        <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
-        <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}">
+        {{-- Il marchio per il browser: tessera turchese con le tre colonne bianche. Il «?v=» cambia quando cambia l'icona: i browser
+             la tengono in memoria a lungo, e senza un indirizzo nuovo continuerebbero a mostrare quella di prima. --}}
+        <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="48x48">
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
+        <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}?v=2">
+        <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}?v=2">
+        <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=2">
 
         @routes
         @vite(['resources/js/app.ts'])
