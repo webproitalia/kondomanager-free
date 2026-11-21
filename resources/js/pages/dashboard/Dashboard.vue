@@ -173,8 +173,8 @@ const navigateToDocumenti = () => {
 
             <Alert v-if="flashMessage" :message="flashMessage.message" :type="flashMessage.type" />
 
-            <!-- ── TOP BAR ── -->
-            <div class="flex flex-col-reverse md:flex-row justify-between items-stretch md:items-center gap-3">
+            <!-- ── TOP BAR ── (nello stile professionale è la fascia «copertina» della dashboard: `stile-professionale.css`) -->
+            <div class="flex flex-col-reverse md:flex-row justify-between items-stretch md:items-center gap-3" data-copertina-pagina>
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pannello di controllo</p>
                     <h1 class="text-xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Dashboard comunicazioni</h1>

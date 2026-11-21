@@ -269,6 +269,18 @@ html[data-km-stile='professionale'] {
     }
     & [data-testata-pagina] > .relative {
       padding-inline: 0;
+      padding-block: 0;
+    }
+    /*
+     * Poca aria sopra e sotto il titolo (Web Pro Italia, 21/11/2026: «quello spazio bianco è tre volte quello che serve»):
+     * fra la barra in alto e la fascia c'erano 131 px per un titolo che ne occupa 48. Ora 8 px sopra e 8 sotto.
+     */
+    & main > :is(div, section):is([class~='py-6'], [class~='py-8']) {
+      padding-top: 0.5rem;
+    }
+    & [data-testata-pagina],
+    & :is(div, section):has(> [data-testata-pagina]:last-child) {
+      margin-block-end: 0.5rem;
     }
 
     /*
@@ -280,7 +292,7 @@ html[data-km-stile='professionale'] {
      * Odoo il bianco ha un contrasto di 4:1 (in basso, sul colore pieno), così arriva a 5:1 e i testi piccoli si leggono.
      * La fotografia è nostra (l'intestazione dello studio), ritagliata a striscia.
      */
-    & [data-guide-pagina] {
+    & :is([data-guide-pagina], [data-copertina-pagina]) {
       margin-inline: -1rem;
       border-width: 0;
       border-radius: 0;
@@ -291,6 +303,33 @@ html[data-km-stile='professionale'] {
       background-position: center;
       background-size: cover;
       color: #ffffff;
+    }
+    /*
+     * La dashboard dello studio non ha spiegazioni: lì la fascia è la riga del titolo («Pannello di controllo»), con il
+     * selettore del condominio e la casella delle attività. Sta subito sotto la barra in alto, senza stacco. Titolo in bianco;
+     * i comandi restano chiari, come campi e pulsanti su un fondo colorato.
+     */
+    & [data-copertina-pagina] {
+      margin-top: -0.5rem;
+      padding-block: 0.75rem;
+    }
+    & [data-copertina-pagina] h1 {
+      color: #ffffff;
+      font-weight: 500;
+    }
+    & [data-copertina-pagina] h1 + p,
+    & [data-copertina-pagina] p:has(+ h1) {
+      color: rgb(255 255 255 / 0.82);
+    }
+    & [data-copertina-pagina] [role='combobox'] {
+      border-width: 0;
+      border-radius: var(--radius);
+      padding-inline: 0.625rem;
+      background-color: #ffffff;
+      color: var(--km-testo);
+    }
+    & [data-copertina-pagina] [role='combobox'] :is(span, svg) {
+      color: inherit;
     }
     & [data-guide-pagina] :is(h2, h3, h4, h5, span, strong, a, div) {
       color: #ffffff;
