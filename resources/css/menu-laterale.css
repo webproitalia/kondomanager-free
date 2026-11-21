@@ -572,3 +572,14 @@ html.km-scheda-con-barra {
   border-bottom: 1px solid var(--border);
   background-color: var(--background);
 }
+
+/* ─── Il marchio ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/*
+ * La tessera del marchio: il turchese-petrolio della fascia «copertina», scurito quanto basta perché le tre colonne bianche
+ * si leggano bene (circa 4:1 in alto, 6,5:1 in basso). Lo stesso della linguetta del browser (`public/favicon-*.png`).
+ */
+.km-marchio-tessera {
+  background: linear-gradient(180deg, #3a8aab 0%, #1f6585 100%);
+  color: #fff;
+}

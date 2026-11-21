@@ -15,8 +15,8 @@
   <div class="flex min-h-screen flex-col items-center px-4 py-12 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-md text-center mt-20">
        <!-- Icona Km -->
-      <div class="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-black text-white shadow-lg">
-        <span class="text-lg font-bold">Km</span>
+      <div class="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg text-white shadow-lg" style="background:linear-gradient(180deg,#3a8aab 0%,#1f6585 100%)">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="3 4 26 24" fill="currentColor" class="h-6 w-6" aria-hidden="true"><rect x="5" y="12" width="6" height="14" rx="0.75"/><rect x="13" y="6" width="6" height="20" rx="0.75"/><rect x="21" y="17" width="6" height="9" rx="0.75"/></svg>
       </div>
 
       <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl text-foreground">

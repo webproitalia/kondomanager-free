@@ -22,7 +22,7 @@
             <!-- Stepper -->
             <div class="shrink-0 max-w-xs border-r pe-4 flex flex-col">
                 <div class="flex items-center gap-3 bg-gray-50 rounded-xl px-3 py-3 mb-8">
-                    <span class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-gray-950 text-white text-sm font-bold">Km</span>
+                    <span class="shrink-0 flex items-center justify-center w-10 h-10 rounded-full text-white" style="background:linear-gradient(180deg,#3a8aab 0%,#1f6585 100%)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="3 4 26 24" fill="currentColor" class="h-6 w-6" aria-hidden="true"><rect x="5" y="12" width="6" height="14" rx="0.75"/><rect x="13" y="6" width="6" height="20" rx="0.75"/><rect x="21" y="17" width="6" height="9" rx="0.75"/></svg></span>
                     <div class="leading-tight">
                         <p class="font-semibold text-gray-800">Kondomanager</p>
                         <p class="text-xs text-gray-400">{{ __('installer.wizard.brand_subtitle') }}</p>

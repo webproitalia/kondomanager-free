@@ -13,8 +13,8 @@ defineProps<{
     <div class="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
         <div class="flex w-full max-w-md flex-col gap-6">
             <Link :href="route('home')" class="flex items-center gap-2 self-center font-medium">
-                <div class="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-                    <AppLogoIcon class="size-5 fill-current text-white dark:text-black" />
+                <div class="km-marchio-tessera flex aspect-square size-9 items-center justify-center rounded-md">
+                    <AppLogoIcon class="size-6 text-white" />
                 </div>
             </Link>
 
