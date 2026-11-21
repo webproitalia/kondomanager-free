@@ -173,8 +173,8 @@ const navigateToDocumenti = () => {
 
             <Alert v-if="flashMessage" :message="flashMessage.message" :type="flashMessage.type" />
 
-            <!-- ── TOP BAR ── (nello stile professionale è la fascia «copertina» della dashboard: `stile-professionale.css`) -->
-            <div class="flex flex-col-reverse md:flex-row justify-between items-stretch md:items-center gap-3" data-copertina-pagina>
+            <!-- ── TOP BAR ── -->
+            <div class="flex flex-col-reverse md:flex-row justify-between items-stretch md:items-center gap-3" data-testa-dashboard>
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pannello di controllo</p>
                     <h1 class="text-xl font-black text-slate-800 dark:text-slate-100 tracking-tight">Dashboard comunicazioni</h1>
@@ -204,7 +204,7 @@ const navigateToDocumenti = () => {
                 </div>
             </div>
             <!-- ── BANNERS CONTAINER ── -->
-            <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-3" data-avvisi-dashboard>
                 <!-- ── NEWSLETTER BANNER ── -->
             <div v-if="showNewsletterBanner" class="relative overflow-hidden rounded-xl bg-gradient-to-r from-blue-700 to-indigo-800 p-3 pr-12 md:pr-14 shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5 transition-all">
                 <div class="absolute -right-10 -top-10 opacity-10 pointer-events-none">
@@ -288,8 +288,8 @@ const navigateToDocumenti = () => {
             </div>
             <!-- ───────────────────────── -->
 
-            <!-- ── KPI CARDS ── -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- ── KPI CARDS ── (nello stile professionale stanno nella fascia «copertina», subito sotto il titolo: `stile-professionale.css`) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-fascia-numeri>
 
                 <div
                     class="relative flex flex-col justify-between overflow-hidden rounded-xl border border-sidebar-border/70 bg-white dark:bg-slate-900 shadow-sm transition-all hover:shadow-md cursor-pointer group"
