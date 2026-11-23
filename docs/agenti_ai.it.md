@@ -108,6 +108,43 @@ Dal 23/11/2026 (Gestionale → Movimenti → Storico): i movimenti e i versament
 - **Leggere**: `admin.gestionale.storico.index` (lotti, righe a pagine con i filtri, totali delle righe filtrate, in centesimi) e `admin.gestionale.storico.scarica` (Excel).
 - **Eliminare un lotto** (`admin.gestionale.storico.lotti.destroy`) è permesso a un agente con una chiave di modifica: toglie solo righe di consultazione, che si ricaricano dal file, e serve per sostituire un caricamento sbagliato. In prova (`X-Kondo-Prova: 1`) risponde «Prova: verrebbe eliminato…».
 
+## Quando qualcosa va storto: limiti, contese, guasti
+
+*Web Pro Italia, 23/11/2026.* Un agente vede il gestionale solo da qui: la risposta gli deve dire che cosa fare.
+
+| Che cosa è successo | Risposta | Che cosa fa chi chiama |
+| --- | --- | --- |
+| Troppe richieste nel minuto | `429`, `riprovabile: true`, `riprova_tra` (secondi, anche nell'intestazione `Retry-After`) | aspetta quei secondi e rimanda la stessa richiesta: non è stato scritto niente |
+| Due registrazioni nello stesso istante si sono pestate (blocco incrociato, attesa scaduta, riga cambiata dall'ultima lettura, stesso numero di protocollo) | `409`, `riprovabile: true`, `riprova_tra: 1` | rimanda la stessa richiesta: la base dati ha annullato questa, niente è stato scritto |
+| Un guasto del gestionale | `500`, con una frase in italiano al posto di «Server Error» | non ripete; se era una scrittura controlla prima se è stata salvata, poi avvisa la persona |
+| La base dati rifiuta un salvataggio e la funzione mostrava l'errore tecnico | `422`, con una frase al posto di «SQLSTATE…» | legge che cosa è collegato, o usa lo storno |
+
+Nel registro delle azioni (Impostazioni → Agenti AI) di una contesa e di un guasto resta **il punto del codice**: la classe
+dell'errore, il codice della base dati con il nome della tabella o della chiave, il file e la riga. **Mai i dati mandati**:
+la frase SQL e i valori fra apici non si salvano.
+
+Il server MCP di Web Pro Italia distanzia da solo le richieste di una chiave e rimanda da solo le risposte `riprovabile`.
+
+### Il numero di protocollo e la base dati
+
+Il numero di protocollo (`INC-2026-00012`) si prende da un contatore per condominio, prefisso e anno
+(`protocolli_contatori`): chi registra blocca la sua riga, e chi arriva nello stesso istante aspetta il turno. Se la
+registrazione viene annullata torna indietro anche il contatore: nessun buco.
+
+**MariaDB dalla 11.6** accende da sola l'«isolamento a istantanea» (`innodb_snapshot_isolation=ON`): chi blocca una riga
+appena cambiata da un altro riceve l'errore 1020 invece di aspettare. KondoManager è scritto per il comportamento di
+prima, che è quello di MySQL. Con tante scritture insieme sullo stesso condominio conviene rimetterlo:
+
+```yaml
+  db:
+    image: mariadb:11
+    command: ["--innodb-snapshot-isolation=OFF"]
+```
+
+Su una base dati già accesa: `SET GLOBAL innodb_snapshot_isolation=OFF` (vale per le connessioni nuove, senza riavvio).
+Misurato sulla copia di prova con 30 incassi nello stesso istante: con l'isolamento acceso 12 riusciti e 18 contese da
+rimandare; spento, 30 riusciti su 30.
+
 ## Cosa un agente non può fare
 
 Qualunque sia il suo utente: accesso e password, 2FA, profilo, utenti, ruoli e permessi, impostazioni (chiavi comprese), backup e ripristino, aggiornamenti, installazione, log, cancellazione di un condominio (con il tasto normale) o di un esercizio, avvio di una registrazione e invio dell'audio, e ogni rotta che chiede di ridigitare la password. L'elenco è in `AutenticaAgente::VIETATE`; le funzioni che chiedono un permesso in più sulla chiave sono in `AutenticaAgente::CON_PERMESSO`.

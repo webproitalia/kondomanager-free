@@ -60,7 +60,56 @@ trait HasProtocolNumber
             default                       => 'SCR',
         };
 
-        return DB::transaction(fn () => static::nextNumberFor($model->condominio_id, $prefix));
+        return static::riservaNumero((int) $model->condominio_id, $prefix);
+    }
+
+    /**
+     * Il numero vero, quello che si salva: preso dal contatore del condominio, uno alla volta (Web Pro Italia,
+     * 23/11/2026).
+     *
+     * Leggere il più alto e aggiungere uno non basta: due registrazioni nello stesso istante leggono lo stesso numero, e
+     * la seconda cade sulla chiave unica (condominio, protocollo) con un errore del server. Qui chi registra blocca la
+     * riga del contatore (condominio, prefisso, anno), prende il numero dopo e la tiene fino alla fine della sua
+     * transazione: chi arriva insieme aspetta e prende quello successivo. Se la registrazione viene annullata, torna
+     * indietro anche il contatore, e il numero non si perde.
+     *
+     * Il contatore non è l'unica fonte: si guarda sempre anche il più alto fra scritture e fatture, così i numeri che
+     * c'erano prima del contatore, o scritti a mano da una migrazione, non vengono ridati.
+     */
+    private static function riservaNumero(int $condominioId, string $prefix): string
+    {
+        $year = \App\Helpers\DateHelper::adessoUtente()->format('Y');
+
+        // Durante un aggiornamento il codice nuovo può girare un momento prima della migrazione: si fa come prima.
+        if (! static::contatoreDisponibile()) {
+            return DB::transaction(fn () => static::nextNumberFor($condominioId, $prefix));
+        }
+
+        $chiave = ['condominio_id' => $condominioId, 'prefisso' => $prefix, 'anno' => (int) $year];
+
+        return DB::transaction(function () use ($chiave, $condominioId, $prefix, $year) {
+            // La riga nasce al primo numero chiesto. Si guarda prima senza blocco: creare «se non c'è» a ogni numero
+            // prenderebbe sulla riga un blocco condiviso, che due registrazioni insieme non riescono poi a promuovere.
+            if (! DB::table('protocolli_contatori')->where($chiave)->exists()) {
+                DB::table('protocolli_contatori')->insertOrIgnore($chiave + ['ultimo' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            }
+
+            // Il blocco: la lettura con blocco vede sempre l'ultimo valore salvato, anche se la transazione era già aperta.
+            $riga = DB::table('protocolli_contatori')->where($chiave)->lockForUpdate()->first();
+            $numero = max((int) $riga->ultimo, static::ultimoNumeroScritto($condominioId, $prefix, $year)) + 1;
+
+            DB::table('protocolli_contatori')->where('id', $riga->id)->update(['ultimo' => $numero, 'updated_at' => now()]);
+
+            return sprintf('%s-%s-%05d', $prefix, $year, $numero);
+        });
+    }
+
+    /** La tabella del contatore c'è? Si guarda una volta sola per richiesta. */
+    private static function contatoreDisponibile(): bool
+    {
+        static $disponibile = null;
+
+        return $disponibile ??= \Illuminate\Support\Facades\Schema::hasTable('protocolli_contatori');
     }
 
     /**
@@ -81,6 +130,12 @@ trait HasProtocolNumber
         // `now()` è ancora l'anno prima, e una scrittura del nuovo anno prendeva il numero di quello vecchio.
         $year = \App\Helpers\DateHelper::adessoUtente()->format('Y');
 
+        return sprintf('%s-%s-%05d', $prefix, $year, static::ultimoNumeroScritto($condominioId, $prefix, $year) + 1);
+    }
+
+    /** Il numero più alto già scritto fra fatture e scritture del condominio, per quel prefisso e quell'anno (0 se non ce n'è). */
+    private static function ultimoNumeroScritto(int $condominioId, string $prefix, string $year): int
+    {
         $maxInFatture = DB::table('fatture_passive')
             ->where('condominio_id', $condominioId)
             ->where('numero_protocollo', 'like', "{$prefix}-{$year}-%")
@@ -99,6 +154,6 @@ trait HasProtocolNumber
             $lastNumber = (int) end($parts);
         }
 
-        return sprintf('%s-%s-%05d', $prefix, $year, $lastNumber + 1);
+        return $lastNumber;
     }
 }

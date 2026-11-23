@@ -291,6 +291,8 @@ it('resta rieseguibile dopo un\'interruzione a metà', function (string $file) {
     // Web Pro Italia, 23/11/2026: l'archivio dello storico — due tabelle (`storico_lotti`, `storico_righe`), sette indici (uno unico:
     // un lotto per condominio, tipo ed esercizio) e nove chiavi esterne, ognuno con la sua guardia. Lo stato a metà lo prova il test sotto.
     '2026_11_23_100000_create_storico_tables',
+    // Web Pro Italia, 23/11/2026: il contatore dei numeri di protocollo — una tabella con la sua chiave unica, creata solo se non c'è.
+    '2026_11_23_110000_create_protocolli_contatori_table',
 ]);
 
 it('la migrazione dello storico interrotta dopo le tabelle e prima degli indici e delle chiavi si riprende e li mette', function () {

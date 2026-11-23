@@ -6,6 +6,8 @@ use App\Models\AzioneAgente;
 use App\Models\ChiaveAgente;
 use App\Support\Agenti\DiscoInProva;
 use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -146,7 +148,12 @@ class AutenticaAgente
         }
 
         if (! $this->entroIlLimite($chiave)) {
-            return $rifiuta(429, 'Troppe richieste in un minuto: riprova tra poco.');
+            // Quanti secondi mancano: chi chiama (il server MCP) aspetta da solo e rimanda, senza che l'agente se ne accorga.
+            $attesa = $this->secondiAlProssimoMinuto($chiave);
+            $this->registra($chiave, $request, $nome, 429, $prova, $inizio, 'Troppe richieste in un minuto: riprova tra poco.');
+
+            return $this->errore(429, 'Troppe richieste in un minuto: aspetta '.($attesa === 1 ? '1 secondo' : $attesa.' secondi').' e rimanda la stessa richiesta. Non è stato scritto niente.', ['rotta' => $nome, 'riprovabile' => true, 'riprova_tra' => $attesa])
+                ->header('Retry-After', (string) $attesa);
         }
 
         // Sessione in memoria e niente cookie del browser: vedi il punto 2.
@@ -171,7 +178,12 @@ class AutenticaAgente
             $risposta = $next($request);
         }
 
-        $busta = $this->busta($request, $risposta, $prova);
+        // Un guasto del gestionale (5xx): senza questo l'agente leggeva «Server Error» e nel registro restava solo quello.
+        if ($risposta->getStatusCode() >= 500) {
+            return $this->guasto($chiave, $request, $nome, $risposta, $scrive, $prova, $inizio);
+        }
+
+        $busta = $this->senzaFrasiSql($this->busta($request, $risposta, $prova));
 
         if ($scrive || $busta->getStatusCode() >= 400) {
             [$motivo, $campi] = $this->motivoDa($busta);
@@ -379,6 +391,127 @@ class AutenticaAgente
      * istante si sono bloccate a vicenda sulla cache a database, e una è caduta con un errore del server) la
      * richiesta passa lo stesso: meglio una richiesta non contata che un lavoro interrotto a metà.
      */
+    /**
+     * Il gestionale è andato in errore (Web Pro Italia, 23/11/2026).
+     *
+     * All'agente arriva una frase che dice che cosa fare, non «Server Error». Due casi:
+     * - una **contesa**: due registrazioni nello stesso istante si sono pestate (un blocco incrociato, un'attesa scaduta, lo
+     *   stesso numero di protocollo). La base dati ha annullato questa: niente è stato scritto, e rimandarla uguale basta.
+     *   Risponde 409 con `riprovabile`, e il server MCP la rimanda da solo;
+     * - un **guasto vero**: ripetere non serve, e se era una scrittura può anche essere stata salvata prima dell'errore.
+     *
+     * Nel registro resta il punto del codice dove è caduto (classe dell'errore, file e riga), così il guasto si ritrova
+     * anche quando il registro degli errori del server non c'è più. **Mai i dati mandati**: di un errore della base dati si
+     * tiene il codice e il nome della chiave, non la frase SQL con i suoi valori.
+     */
+    private function guasto(ChiaveAgente $chiave, Request $request, string $nome, Response $risposta, bool $scrive, bool $prova, float $inizio): JsonResponse
+    {
+        $errore = property_exists($risposta, 'exception') && $risposta->exception instanceof Throwable ? $risposta->exception : null;
+        $contesa = $errore !== null && self::contesa($errore);
+        $stato = $contesa ? 409 : $risposta->getStatusCode();
+
+        $this->registra($chiave, $request, $nome, $stato, $prova, $inizio, self::puntoDelGuasto($errore, $contesa));
+
+        if ($contesa) {
+            return $this->errore(409, 'Un\'altra registrazione sullo stesso condominio è arrivata nello stesso istante, e questa non è stata salvata: niente è stato scritto. Rimandala uguale. Sullo stesso condominio conviene mandare le scritture una alla volta.', ['rotta' => $nome, 'riprovabile' => true, 'riprova_tra' => 1]);
+        }
+
+        return $this->errore($stato, 'Errore interno del gestionale: non dipende dai dati che hai mandato, e ripetere la stessa richiesta non lo risolve. '
+            .($scrive && ! $prova ? 'Prima di riprovare controlla se la registrazione c\'è già, per non farla due volte. ' : '')
+            .'Se ti serve per andare avanti, dillo alla persona per cui lavori: l\'errore è nel registro delle azioni dell\'agente, con l\'ora.', ['rotta' => $nome]);
+    }
+
+    /**
+     * Qualche funzione del gestionale, quando la base dati rifiuta un salvataggio, mostra così com'è l'errore tecnico
+     * («SQLSTATE[23000]… SQL: delete from…»), con dentro la frase SQL e i suoi valori. A un agente non dice che cosa fare, e
+     * nel registro non ci deve finire: qui diventa una frase, con il solo codice dell'errore.
+     */
+    private function senzaFrasiSql(Response $busta): Response
+    {
+        $testo = (string) $busta->getContent();
+
+        if (! str_contains($testo, 'SQLSTATE[')) {
+            return $busta;
+        }
+
+        $dati = json_decode($testo, true);
+
+        if (! is_array($dati)) {
+            return $busta;
+        }
+
+        array_walk_recursive($dati, function (&$valore) {
+            if (is_string($valore) && str_contains($valore, 'SQLSTATE[')) {
+                preg_match('/SQLSTATE\[(\w+)\][^:]*:[^:]*: (\d+)/', $valore, $m);
+                $codice = isset($m[1]) ? ' (errore '.$m[1].(isset($m[2]) ? '/'.$m[2] : '').')' : '';
+                $valore = match ((int) ($m[2] ?? 0)) {
+                    1451 => 'Non si è potuto salvare: un altro dato del gestionale dipende da quello che questa modifica toglierebbe'.$codice.'. Niente è stato scritto. Non insistere con la stessa richiesta: guarda che cosa è collegato (pagamenti, ritenute, riparti) oppure usa lo storno.',
+                    1452 => 'Non si è potuto salvare: uno degli id mandati non corrisponde a niente nel gestionale'.$codice.'. Niente è stato scritto: ricontrolla gli id con le funzioni di lettura.',
+                    default => 'Non si è potuto salvare per un vincolo della base dati'.$codice.'. Niente è stato scritto, e ripetere la stessa richiesta non lo risolve.',
+                };
+            }
+        });
+
+        return $this->json($dati, $busta->getStatusCode());
+    }
+
+    /**
+     * Due registrazioni insieme che si sono pestate: la base dati ne ha annullata una, e rifarla basta.
+     *
+     * Sono gli errori che Laravel stesso chiama «di concorrenza» (blocco incrociato, attesa di un blocco scaduta, e su
+     * MariaDB dalla 11.6 «la riga è cambiata dall'ultima lettura», che con l'isolamento a istantanea prende il posto
+     * dell'attesa), più lo stesso numero di protocollo dato a due.
+     */
+    public static function contesa(Throwable $errore): bool
+    {
+        if ($errore instanceof UniqueConstraintViolationException) {
+            return str_contains($errore->getMessage(), 'numero_protocollo');
+        }
+
+        return (new \Illuminate\Database\ConcurrencyErrorDetector)->causedByConcurrencyError($errore);
+    }
+
+    /** Che cosa resta nel registro di un guasto: la classe dell'errore, che cosa dice (senza dati) e dove, nel codice del gestionale. */
+    public static function puntoDelGuasto(?Throwable $errore, bool $contesa = false): string
+    {
+        if ($errore === null) {
+            return 'Guasto del gestionale (nessun dettaglio disponibile).';
+        }
+
+        $messaggio = preg_replace('/\s+/', ' ', $errore->getMessage()) ?? '';
+
+        if ($errore instanceof QueryException || str_starts_with($messaggio, 'SQLSTATE[')) {
+            // Di un errore della base dati si tengono il codice e la sua frase, fino a dove comincia la frase SQL («(Connection: …,
+            // SQL: …)»): lì dentro ci sono i valori. E dalla frase si tolgono i valori fra apici (il doppione, il valore sbagliato):
+            // restano solo i nomi di tabelle, colonne e chiavi.
+            preg_match('/SQLSTATE\[(\w+)\][^:]*:[^:]*: (\d+) ([^(;]*)/', $messaggio, $m);
+            $frase = trim($m[3] ?? '');
+            $frase = preg_replace("/(entry|value:?) '[^']*'/i", "$1 '…'", $frase) ?? $frase;
+            $frase = preg_replace_callback("/'([^']*)'/", fn ($q) => preg_match('/^[A-Za-z0-9_.]+$/', $q[1]) ? $q[0] : "'…'", $frase) ?? $frase;
+            $info = $errore instanceof QueryException ? ($errore->errorInfo ?? []) : [];
+            $che = 'SQLSTATE '.($m[1] ?? ($info[0] ?? '?')).' ('.($m[2] ?? ($info[1] ?? '?')).')'.($frase !== '' ? ' · '.Str::limit($frase, 150, '…') : '');
+        } else {
+            $che = Str::limit($messaggio, 160, '…');
+        }
+
+        // Il primo punto dentro il codice del gestionale: la riga dove l'errore nasce è spesso in una libreria.
+        $passi = array_merge([['file' => $errore->getFile(), 'line' => $errore->getLine()]], $errore->getTrace());
+        $nostro = collect($passi)->first(fn ($p) => isset($p['file']) && str_starts_with($p['file'], app_path()));
+        $dove = $nostro ? 'app/'.ltrim(Str::after($nostro['file'], app_path()), '/').':'.($nostro['line'] ?? '?') : basename($errore->getFile()).':'.$errore->getLine();
+
+        return ($contesa ? 'Contesa (rimandabile): ' : 'Guasto: ').class_basename($errore).' · '.$che.' · '.$dove;
+    }
+
+    /** Fra quanti secondi la chiave può riprendere: almeno 1, al più 60. */
+    private function secondiAlProssimoMinuto(ChiaveAgente $chiave): int
+    {
+        try {
+            return max(1, min(60, (int) RateLimiter::availableIn('agente:'.$chiave->id)));
+        } catch (Throwable) {
+            return 5;
+        }
+    }
+
     private function entroIlLimite(ChiaveAgente $chiave): bool
     {
         try {
