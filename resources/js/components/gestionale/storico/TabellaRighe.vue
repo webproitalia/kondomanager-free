@@ -62,6 +62,12 @@ const scegli = (chiave: keyof Filtri, valore: string) => filtra({ [chiave]: valo
 
 const FILTRI: (keyof Filtri)[] = ['search', 'tipo', 'verso', 'esercizio', 'lotto', 'data_da', 'data_a', 'persona', 'unita', 'fornitore', 'risorsa', 'anagrafica_id', 'immobile_id', 'fornitore_id'];
 const filtrato = computed(() => FILTRI.some((f) => props.filtri[f] !== undefined && props.filtri[f] !== null && props.filtri[f] !== ''));
+/**
+ * La somma degli importi si mostra solo quando le righe sono di un tipo solo (si è scelto un tipo, o un lotto): tutte
+ * insieme, i giroconti (soldi che passano da una risorsa all'altra) si sommerebbero a spese e incassi in un numero che
+ * non dice niente. Entrate e uscite valgono sempre: i giroconti non hanno verso e ne restano fuori.
+ */
+const unTipoSolo = computed(() => !! (props.filtri.tipo || props.filtri.lotto));
 const azzera = () => {
     cerca.value = '';
     filtra(Object.fromEntries(FILTRI.map((f) => [f, null])));
@@ -158,7 +164,7 @@ const classeScelta = 'h-8 max-w-[11rem] rounded-md border bg-transparent px-2 te
                 <span class="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums" :class="r.verso === 'entrata' ? 'text-emerald-700 dark:text-emerald-400' : r.verso === 'uscita' ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'">{{ euro(r.importo) }}</span>
             </li>
             <li class="space-y-0.5 bg-slate-50 px-3 py-2.5 text-xs dark:bg-slate-800" data-testid="totali-telefono">
-                <p><strong>{{ totali.righe.toLocaleString('it-IT') }}</strong> {{ totali.righe === 1 ? 'riga' : 'righe' }}{{ filtrato ? ' con questi filtri' : ' in tutto' }} · somma <strong class="tabular-nums">{{ euro(totali.totale) }}</strong></p>
+                <p><strong>{{ totali.righe.toLocaleString('it-IT') }}</strong> {{ totali.righe === 1 ? 'riga' : 'righe' }}{{ filtrato ? ' con questi filtri' : ' in tutto' }}<template v-if="unTipoSolo"> · somma <strong class="tabular-nums">{{ euro(totali.totale) }}</strong></template></p>
                 <p class="text-slate-600 dark:text-slate-300">Entrate <strong class="tabular-nums text-emerald-700 dark:text-emerald-400">{{ euro(totali.entrate) }}</strong> · Uscite <strong class="tabular-nums text-rose-700 dark:text-rose-400">{{ euro(totali.uscite) }}</strong></p>
             </li>
         </ul>
@@ -194,7 +200,7 @@ const classeScelta = 'h-8 max-w-[11rem] rounded-md border bg-transparent px-2 te
                             <span class="mx-1.5 text-slate-300">·</span>
                             Uscite <strong class="tabular-nums text-rose-700 dark:text-rose-400">{{ euro(totali.uscite) }}</strong>
                         </TableCell>
-                        <TableCell class="px-3 py-2 text-right text-xs font-bold tabular-nums whitespace-nowrap" title="La somma degli importi, con il loro segno">{{ euro(totali.totale) }}</TableCell>
+                        <TableCell class="px-3 py-2 text-right text-xs font-bold tabular-nums whitespace-nowrap" :title="unTipoSolo ? 'La somma degli importi, con il loro segno' : undefined" data-testid="somma-storico">{{ unTipoSolo ? euro(totali.totale) : '' }}</TableCell>
                     </TableRow>
                 </TableFooter>
             </Table>

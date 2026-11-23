@@ -73,14 +73,30 @@ describe('le righe dello storico', () => {
         expect(totali).toContain('2 righe in tutto');
         expect(totali).toContain('Entrate 300,00');
         expect(totali).toContain('Uscite −50,00');
-        expect(totali).toContain('250,00');
+        // Tipi mescolati: niente somma (metterebbe insieme spese, incassi e giroconti).
+        expect(pagina.find('[data-testid="somma-storico"]').text()).toBe('');
 
         // Da telefono le stesse righe sono un elenco, con l'importo sempre in vista e i totali sotto.
         const telefono = pagina.findAll('[data-testid="riga-telefono"]');
         expect(telefono).toHaveLength(2);
         expect(telefono[1].text()).toContain('Rimborso quote');
         expect(telefono[1].text()).toContain('−50,00');
-        expect(pagina.find('[data-testid="totali-telefono"]').text()).toContain('2 righe in tutto · somma 250,00');
+        expect(pagina.find('[data-testid="totali-telefono"]').text()).toContain('2 righe in tutto');
+        expect(pagina.find('[data-testid="totali-telefono"]').text()).not.toContain('somma');
+    });
+
+    test('la somma degli importi compare solo quando le righe sono di un tipo solo: un tipo scelto, o un lotto', () => {
+        const perTipo = monta({ filtri: { tipo: 'versamento_rata' } });
+        expect(perTipo.find('[data-testid="somma-storico"]').text()).toBe('250,00');
+        expect(perTipo.find('[data-testid="totali-telefono"]').text()).toContain('2 righe con questi filtri · somma 250,00');
+
+        const perLotto = monta({ filtri: { lotto: 7 } });
+        expect(perLotto.find('[data-testid="somma-storico"]').text()).toBe('250,00');
+
+        // Un filtro che lascia i tipi mescolati (una persona, un periodo) non basta.
+        const perPersona = monta({ filtri: { persona: 'ROSSI MARIO' } });
+        expect(perPersona.find('[data-testid="somma-storico"]').text()).toBe('');
+        expect(perPersona.find('[data-testid="totali-telefono"]').text()).not.toContain('somma');
     });
 
     test('le colonne elastiche non hanno una larghezza fissa: l\'importo, che è l\'ultima, resta dentro il foglio', () => {
