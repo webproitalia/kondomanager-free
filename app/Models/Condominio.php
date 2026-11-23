@@ -259,6 +259,12 @@ class Condominio extends Model
         return $this->hasMany(\App\Models\Assemblee\Assemblea::class);
     }
 
+    /** I lotti dell'archivio dello storico: i movimenti del gestionale di prima, da consultare (Web Pro Italia, 23/11/2026). */
+    public function lottiStorico(): HasMany
+    {
+        return $this->hasMany(\App\Models\Storico\StoricoLotto::class);
+    }
+
     /**
      * Le rotte annidate sotto questo modello, e la relazione che porta a ciascun figlio.
      *
@@ -286,6 +292,7 @@ class Condominio extends Model
             'pianoRate' => 'pianiRate',
             'conto' => 'conti',
             'assemblea' => 'assemblee',
+            'lotto' => 'lottiStorico',
         ];
     }
 

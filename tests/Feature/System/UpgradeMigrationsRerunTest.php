@@ -288,7 +288,47 @@ it('resta rieseguibile dopo un\'interruzione a metà', function (string $file) {
     // (convocazione, email della convocazione, trasmissione del verbale), ognuno scritto solo se non c'è ancora un modello del suo tipo.
     '2026_11_17_120000_add_convocazione_to_assemblee_tables',
     '2026_11_17_120100_seed_modelli_convocazione',
+    // Web Pro Italia, 23/11/2026: l'archivio dello storico — due tabelle (`storico_lotti`, `storico_righe`), sette indici (uno unico:
+    // un lotto per condominio, tipo ed esercizio) e nove chiavi esterne, ognuno con la sua guardia. Lo stato a metà lo prova il test sotto.
+    '2026_11_23_100000_create_storico_tables',
 ]);
+
+it('la migrazione dello storico interrotta dopo le tabelle e prima degli indici e delle chiavi si riprende e li mette', function () {
+    $path = database_path('migrations/2026_11_23_100000_create_storico_tables.php');
+    expect(file_exists($path))->toBeTrue('Migrazione non trovata: 2026_11_23_100000_create_storico_tables');
+    $migration = require $path;
+
+    $indici = fn (string $t) => collect(Schema::getIndexes($t))->pluck('name')->filter(fn ($n) => str_starts_with($n, 'storico_'))->sort()->values()->all();
+    $chiavi = fn (string $t) => collect(Schema::getForeignKeys($t))->map(fn ($k) => implode(',', $k['columns']).'>'.$k['foreign_table'].' '.strtolower((string) $k['on_delete']))->sort()->values()->all();
+    $pieno = ['lotti' => [$indici('storico_lotti'), $chiavi('storico_lotti')], 'righe' => [$indici('storico_righe'), $chiavi('storico_righe')]];
+
+    expect($pieno['lotti'][0])->toBe(['storico_lotti_condominio_tipo_esercizio_unique'])
+        ->and($pieno['lotti'][1])->toBe(['chiave_agente_id>agenti_chiavi set null', 'condominio_id>condomini cascade', 'created_by>users set null', 'esercizio_id>esercizi set null'])
+        ->and($pieno['righe'][0])->toHaveCount(6)
+        ->and($pieno['righe'][1])->toBe(['anagrafica_id>anagrafiche set null', 'condominio_id>condomini cascade', 'fornitore_id>fornitori set null', 'immobile_id>immobili set null', 'lotto_id>storico_lotti cascade']);
+
+    // Lo stato a metà: le tabelle ci sono, gli indici e le chiavi no.
+    Schema::table('storico_righe', function (\Illuminate\Database\Schema\Blueprint $table) {
+        foreach (['lotto_id', 'condominio_id', 'anagrafica_id', 'immobile_id', 'fornitore_id'] as $colonna) {
+            $table->dropForeign([$colonna]);
+        }
+    });
+    Schema::table('storico_righe', function (\Illuminate\Database\Schema\Blueprint $table) {
+        $table->dropIndex('storico_righe_lotto_id_index');
+        $table->dropIndex('storico_righe_condominio_data_index');
+    });
+    Schema::table('storico_lotti', function (\Illuminate\Database\Schema\Blueprint $table) {
+        $table->dropForeign(['condominio_id']);
+        $table->dropForeign(['chiave_agente_id']);
+    });
+    Schema::table('storico_lotti', fn (\Illuminate\Database\Schema\Blueprint $table) => $table->dropUnique('storico_lotti_condominio_tipo_esercizio_unique'));
+    expect($chiavi('storico_righe'))->toBe([])->and($indici('storico_lotti'))->toBe([]);
+
+    $migration->up();
+
+    expect([$indici('storico_lotti'), $chiavi('storico_lotti')])->toEqual($pieno['lotti'])
+        ->and([$indici('storico_righe'), $chiavi('storico_righe')])->toEqual($pieno['righe']);
+});
 
 it('la migrazione delle registrazioni interrotta dopo la tabella e prima degli indici e delle chiavi si riprende e li mette', function () {
     $path = database_path('migrations/2026_11_17_100000_create_registrazioni_table.php');

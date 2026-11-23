@@ -100,6 +100,14 @@ Dal 17/11/2026 (Gestionale → Assemblee → un'assemblea → «Convocazione»).
 
 Codice: `App\Services\Assemblee\ConvocazioneService`, `InviiAssemblea`, `DestinatariAssemblea`, `SegnapostiConvocazione`; le righe stanno in `registro_invii` con i tipi `convocazione_assemblea` e `verbale_assemblea`.
 
+## Archivio dello storico
+
+Dal 23/11/2026 (Gestionale → Movimenti → Storico): i movimenti e i versamenti del gestionale di prima, da consultare; non entrano nei conti. Tutto in `docs/storico.it.md`.
+
+- **La porta è una**: un file (xls, xlsx, csv) con la **mappa delle sue colonne**, oppure fino a 200 righe già tradotte. `admin.gestionale.storico.anteprima` (POST) legge e controlla senza salvare mai; `admin.gestionale.storico.lotti.store` (POST) salva tutto o niente, solo se nessuna riga è illeggibile, i totali dichiarati tornano al centesimo e non c'è già un lotto dello stesso tipo ed esercizio. Rispondono in JSON con lo stesso resoconto (righe lette e saltate, totali, avvisi).
+- **Leggere**: `admin.gestionale.storico.index` (lotti, righe a pagine con i filtri, totali delle righe filtrate, in centesimi) e `admin.gestionale.storico.scarica` (Excel).
+- **Eliminare un lotto** (`admin.gestionale.storico.lotti.destroy`) è permesso a un agente con una chiave di modifica: toglie solo righe di consultazione, che si ricaricano dal file, e serve per sostituire un caricamento sbagliato. In prova (`X-Kondo-Prova: 1`) risponde «Prova: verrebbe eliminato…».
+
 ## Cosa un agente non può fare
 
 Qualunque sia il suo utente: accesso e password, 2FA, profilo, utenti, ruoli e permessi, impostazioni (chiavi comprese), backup e ripristino, aggiornamenti, installazione, log, cancellazione di un condominio (con il tasto normale) o di un esercizio, avvio di una registrazione e invio dell'audio, e ogni rotta che chiede di ridigitare la password. L'elenco è in `AutenticaAgente::VIETATE`; le funzioni che chiedono un permesso in più sulla chiave sono in `AutenticaAgente::CON_PERMESSO`.

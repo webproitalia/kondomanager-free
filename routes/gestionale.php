@@ -608,6 +608,19 @@ Route::prefix('/gestionale/{condominio}')
     Route::get('/movimenti', [MovimentiController::class, 'index'])
         ->name('movimenti.index');
 
+    // L'archivio dello storico (Web Pro Italia, 23/11/2026): i movimenti e i versamenti del gestionale di prima, da consultare. Non sono
+    // registrazioni contabili. Sta accanto ai movimenti e con gli stessi permessi: chi entra nel gestionale del condominio lo vede.
+    // `anteprima` e `lotti.store` sono la porta sola da cui lo storico entra (un file con la mappa delle colonne, o poche righe): la
+    // prima non salva mai, la seconda salva tutto o niente. `scarica` è l'Excel di quello che la pagina mostra.
+    Route::controller(\App\Http\Controllers\Gestionale\Storico\StoricoController::class)
+        ->prefix('storico')->name('storico.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('scarica', 'scarica')->name('scarica');
+            Route::post('anteprima', 'anteprima')->name('anteprima');
+            Route::post('lotti', 'store')->name('lotti.store');
+            Route::delete('lotti/{lotto}', 'destroy')->whereNumber('lotto')->name('lotti.destroy');
+        });
+
     // --- PRIMA NOTA DIRETTA: REGOLAZIONE IMMEDIATA (costo → banca, senza fattura) ---
     Route::get('/regolazioni-immediate/create', [RegolazioneImmediataController::class, 'create'])
         ->name('regolazioni-immediate.create');

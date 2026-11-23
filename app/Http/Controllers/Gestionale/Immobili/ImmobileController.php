@@ -314,6 +314,9 @@ class ImmobileController extends Controller
             // «Titolare dal 1 maggio 2026» e il pannello «Chi ha avuto questa unità» (§6.5 di
             // pertinenze_vendita_locazione.md): lo stesso storico dell'elenco titolari.
             'storico'    => app(\App\Services\Subentro\StoricoTitolarita::class)->perImmobile($immobile),
+            // Le righe dell'archivio dello storico (i movimenti del gestionale di prima) collegate a questa unità: la
+            // scheda ne mostra il numero, con il rimando allo storico già filtrato (Web Pro Italia, 23/11/2026).
+            'righe_storico' => \App\Models\Storico\StoricoRiga::where('condominio_id', $condominio->id)->where('immobile_id', $immobile->id)->count(),
         ]);
     }
 

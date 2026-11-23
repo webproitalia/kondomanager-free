@@ -4,7 +4,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import NavSezione from '@/components/NavSezione.vue';
 import { usePermission } from "@/composables/permissions";
-import { LogIn, LogOut, Wallet, Repeat2, FileText, BookOpen, Percent, Scale, BookMarked, CalendarClock } from 'lucide-vue-next';
+import { LogIn, LogOut, Wallet, Repeat2, FileText, BookOpen, Percent, Scale, BookMarked, CalendarClock, Archive } from 'lucide-vue-next';
 import type { LinkItem } from '@/types';
 import type { Building } from '@/types/buildings';
 import type { Esercizio } from '@/types/gestionale/esercizi';
@@ -14,7 +14,7 @@ const condominio = computed(() => page.props.condominio);
 const esercizio = computed(() => page.props.esercizio);
 const { generatePath } = usePermission();
 
-// Su una riga, con le icone: quattro voci hanno il nome corto nella riga (`breve`) e il nome intero della pagina al passaggio del mouse e nella tendina.
+// Su una riga, con le icone: cinque voci hanno il nome corto nella riga (`breve`) e il nome intero della pagina al passaggio del mouse e nella tendina.
 const topbarNavItems: (LinkItem & { badge?: string; breve?: string })[] = [
     {
         type:  'link',
@@ -122,6 +122,14 @@ const topbarNavItems: (LinkItem & { badge?: string; breve?: string })[] = [
               })
             : '#',
         badge: esercizio.value ? undefined : 'Nessun esercizio aperto',
+    },
+    {
+        type:  'link',
+        icon:  Archive,
+        // Web Pro Italia, 23/11/2026: l'archivio dei movimenti del gestionale di prima. In fondo: si consulta e non entra nei conti.
+        title: 'Storico del vecchio gestionale',
+        breve: 'Storico',
+        href:  generatePath('gestionale/:condominio/storico', { condominio: condominio.value.id }),
     },
 ];
 

@@ -8,7 +8,7 @@ import Alert from "@/components/Alert.vue";
 import PageHeaderGuide from '@/components/PageHeaderGuide.vue';
 import { usePermission } from "@/composables/permissions";
 import { misuraLeggibile } from '@/lib/gestionale/misure';
-import { List, Pencil, Building2, Map, FileText, Ruler, History, UsersRound } from 'lucide-vue-next';
+import { List, Pencil, Building2, Map, FileText, Ruler, History, UsersRound, Archive } from 'lucide-vue-next';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import TitolaritaSheet from '@/components/gestionale/immobili/TitolaritaSheet.vue';
 import BadgeRuolo from '@/components/gestionale/immobili/BadgeRuolo.vue';
@@ -23,6 +23,8 @@ const props = defineProps<{
   condominio: Building;
   immobile: Immobile;
   storico: StoricoTitolaritaDati;
+  /** Quante righe dell'archivio dello storico (i movimenti del gestionale di prima) sono collegate a questa unità. */
+  righe_storico?: number;
 }>()
 
 // «Titolare dal 1 maggio 2026» (§6.5 di pertinenze_vendita_locazione.md): i titolari di un diritto
@@ -163,6 +165,15 @@ const pageGuides = computed(() => [
                 >
                   <History class="w-3 h-3" /> Chi ha avuto questa unità{{ storico.passaggi ? ` · ${storico.passaggi} ${storico.passaggi === 1 ? 'passaggio' : 'passaggi'}` : '' }}
                 </button>
+                <!-- I movimenti del gestionale di prima collegati a questa unità: si aprono nello storico, già filtrati. -->
+                <Link
+                  v-if="righe_storico"
+                  :href="generatePath('gestionale/:condominio/storico', { condominio: props.condominio.id }) + `?immobile_id=${props.immobile.id}`"
+                  class="flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors mt-0.5"
+                  data-testid="rimando-storico"
+                >
+                  <Archive class="w-3 h-3" /> {{ righe_storico === 1 ? '1 riga nello storico' : `${righe_storico.toLocaleString('it-IT')} righe nello storico` }}
+                </Link>
               </div>
               <div class="sm:col-span-2 pt-2">
                 <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Descrizione</p>

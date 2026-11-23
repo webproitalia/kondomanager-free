@@ -163,13 +163,13 @@ it('dice all\'amministratore cosa ricava da ogni file, in parole sue', function 
     expect(ReportType::ElencoUnita->cosaProduce())->toContain('Titolarità')
         ->and(ReportType::RipartoConsuntivo->cosaProduce())->toContain('Saldi di apertura');
 
-    // Movimenti e rate versate dicevano «Archivio storico dei movimenti», ma l'archivio storico
-    // non è implementato: il contenuto si legge e si butta, e né la conferma né l'esito ne
-    // parlavano più. Chi migra ha paura di perdere pezzi, e questa era la frase che glieli
-    // prometteva. Adesso dichiara cosa il file serve davvero a fare.
-    expect(ReportType::Movimenti->cosaProduce())->not->toContain('Archivio storico')
-        ->and(ReportType::Movimenti->cosaProduce())->toContain('non entra ancora')
-        ->and(ReportType::RateVersate->cosaProduce())->toContain('non entra ancora');
+    // Movimenti e rate versate qui danno solo condominio ed esercizio: le righe si caricano nell'archivio dello storico
+    // del condominio (Web Pro Italia, 23/11/2026), e la frase dice dove. Prima diceva «non entra ancora», e prima ancora
+    // prometteva un «Archivio storico» che non c'era: chi migra ha paura di perdere pezzi, e deve sapere dove vanno.
+    expect(ReportType::Movimenti->cosaProduce())->not->toContain('non entra ancora')
+        ->and(ReportType::Movimenti->cosaProduce())->toContain('Storico del condominio')
+        ->and(ReportType::RateVersate->cosaProduce())->not->toContain('non entra ancora')
+        ->and(ReportType::RateVersate->cosaProduce())->toContain('Storico del condominio');
 
     // ⛔ **E nessun numero di versione in quelle frasi.** La correzione precedente ne aveva messo
     // uno — «non entra nella 1.10» — e ha smesso di essere vera il 26/08/2026, quando la 1.10 è

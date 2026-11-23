@@ -18,14 +18,14 @@ vi.mock('@/composables/permissions', () => ({
 const Layout = (await import('./MovimentiLayout.vue')).default;
 
 describe('il menu dei Movimenti', () => {
-    test('una riga, nove voci con le icone; quattro nomi corti, con il nome intero accanto', () => {
+    test('una riga, undici voci con le icone; cinque nomi corti, con il nome intero accanto', () => {
         const barra = shallowMount(Layout).findComponent({ name: 'NavSezione' });
         expect(barra.props('unaRiga')).toBe(true);
         const voci = barra.props('items') as Array<{ title: string; breve?: string; icon?: unknown }>;
         expect(voci.map((v) => v.breve ?? v.title)).toEqual(['Incassi', 'Rate scadute', 'Fatture', 'Pagamenti', 'Giroconti', 'Ritenute e F24', 'Libro Giornale', 'Registro',
-            'Rendiconto']);
+            'Rendiconto', 'Fascicolo di bilancio', 'Storico']);
         expect(voci.filter((v) => v.breve).map((v) => [v.breve, v.title])).toEqual([['Incassi', 'Incassi rate'], ['Fatture', 'Fatture passive'], ['Pagamenti', 'Pagamenti fornitori'],
-            ['Registro', 'Registro di contabilità']]);
+            ['Registro', 'Registro di contabilità'], ['Storico', 'Storico del vecchio gestionale']]);
         expect(voci.every((v) => !!v.icon)).toBe(true);
     });
 

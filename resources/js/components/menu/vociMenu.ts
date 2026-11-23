@@ -43,7 +43,7 @@ import { computed, type Component } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import {
-    ArrowUpDown, BookMarked, BookOpen, BookText, BriefcaseBusiness, Building, CalendarClock, DownloadCloud, Files, FileText, Folders,
+    Archive, ArrowUpDown, BookMarked, BookOpen, BookText, BriefcaseBusiness, Building, CalendarClock, DownloadCloud, Files, FileText, Folders,
     Gavel, GitGraph, HandCoins, House, HousePlus, LayoutGrid, Library, ListPlus, LogIn, LogOut, Megaphone, Mic, Percent, Repeat2, Scale,
     Settings, Table2, Tags, UsersRound, Wallet,
 } from 'lucide-vue-next';
@@ -275,6 +275,8 @@ export function useVociMenu(opzioni: { gestionale?: boolean } = {}) {
                     { chiave: 'registro', nome: 'Registro', titolo: 'Registro di contabilità', icona: Wallet, ...delMovimento('/registro-contabilita') },
                     { chiave: 'rendiconto', nome: 'Rendiconto', titolo: 'Rendiconto', icona: Scale, ...delMovimento('/rendiconto'), anche: anche(e('/stato-patrimoniale')) },
                     { chiave: 'fascicolo', nome: 'Fascicolo di bilancio', titolo: 'Fascicolo di bilancio', icona: BookMarked, ...delMovimento('/fascicolo-bilancio') },
+                    // L'archivio dei movimenti del gestionale di prima (23/11/2026): in fondo, perché si consulta e non entra nei conti.
+                    { chiave: 'storico', nome: 'Storico', titolo: 'Storico del vecchio gestionale', icona: Archive, ...voce('/storico') },
                 ],
             },
             // Le assemblee e le registrazioni: il ruolo amministratore o il permesso, come le rotte.

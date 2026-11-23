@@ -109,7 +109,7 @@ describe('che cosa si trova', () => {
         await flushPromises();
         expect(gruppi(ricerca)[0]).toBe('Le Rose');
         expect(vociDi(ricerca, 'Le Rose')).toEqual(['Cruscotto', 'Condominio', 'Unità', 'Tabelle', 'Esercizi', 'Gestioni', 'Conti', 'Rate',
-            'Incassi', 'Rate scadute', 'Fatture', 'Pagamenti', 'Giroconti', 'Ritenute e F24', 'Libro giornale', 'Registro', 'Rendiconto', 'Fascicolo di bilancio',
+            'Incassi', 'Rate scadute', 'Fatture', 'Pagamenti', 'Giroconti', 'Ritenute e F24', 'Libro giornale', 'Registro', 'Rendiconto', 'Fascicolo di bilancio', 'Storico',
             'Assemblee', 'Registrazioni']);
         // «Unità» si trova anche scrivendo «immobili»: il nome intero è scritto accanto.
         expect(ricerca.findAll('[data-gruppo="Le Rose"] [data-voce]')[2].text()).toBe('UnitàImmobili');

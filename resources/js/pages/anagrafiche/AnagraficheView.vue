@@ -28,7 +28,7 @@ import { usePermission } from '@/composables/permissions';
 import { Permission } from '@/enums/Permission';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
-  Building2, CalendarClock, Contact, FilePenLine, IdCard, Info, Mail, MapPin, Phone, ShieldCheck,
+  Archive, Building2, CalendarClock, Contact, FilePenLine, IdCard, Info, Mail, MapPin, Phone, ShieldCheck,
   UserCheck, UserX,
 } from 'lucide-vue-next';
 import type { Flash } from '@/types/flash';
@@ -61,6 +61,8 @@ const props = defineProps<{
   };
   immobili: UnitaCollegata[];
   documenti_count: number;
+  /** Le righe dell'archivio dello storico (i movimenti del gestionale di prima) collegate alla persona, per condominio. */
+  storico?: { condominio_id: number; condominio: string | null; righe: number }[];
 }>();
 
 const { generatePath, generateRoute, hasPermission } = usePermission();
@@ -238,6 +240,18 @@ function etichettaRuolo(tipologia: string | null): string {
 
                   <div v-if="immobili.length === 0" class="px-5 py-4 text-sm text-slate-400 italic">
                     Non è collegata a nessuna unità.
+                  </div>
+
+                  <!-- I movimenti del gestionale di prima collegati a questa persona: si aprono nello storico del condominio, già filtrati. -->
+                  <div v-if="storico?.length" class="px-5 py-3 space-y-1" data-testid="rimandi-storico">
+                    <Link
+                      v-for="s in storico" :key="s.condominio_id"
+                      :href="generatePath('gestionale/:condominio/storico', { condominio: s.condominio_id }) + `?anagrafica_id=${anagrafica.id}`"
+                      class="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    >
+                      <Archive class="w-3.5 h-3.5" />
+                      {{ s.righe === 1 ? '1 riga nello storico' : `${s.righe.toLocaleString('it-IT')} righe nello storico` }}<template v-if="s.condominio"> di {{ s.condominio }}</template>
+                    </Link>
                   </div>
                 </div>
               </div>

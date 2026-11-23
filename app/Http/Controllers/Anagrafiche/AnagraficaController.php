@@ -252,6 +252,18 @@ class AnagraficaController extends Controller
             // Il conteggio dei documenti serve alla scheda accanto: senza, la linguetta
             // «Documenti» non sa dire se c'è qualcosa dentro prima che uno ci entri.
             'documenti_count' => $anagrafica->documenti()->count(),
+
+            // Le righe dell'archivio dello storico (i movimenti del gestionale di prima) collegate a questa persona,
+            // condominio per condominio: la scheda ne mostra il numero, con il rimando allo storico già filtrato
+            // (Web Pro Italia, 23/11/2026).
+            'storico' => \App\Models\Storico\StoricoRiga::where('anagrafica_id', $anagrafica->id)
+                ->selectRaw('condominio_id, COUNT(*) AS righe')->groupBy('condominio_id')->get()
+                ->map(fn ($r) => [
+                    'condominio_id' => (int) $r->condominio_id,
+                    'condominio'    => $anagrafica->condomini->firstWhere('id', $r->condominio_id)?->nome
+                        ?? \App\Models\Condominio::whereKey($r->condominio_id)->value('nome'),
+                    'righe'         => (int) $r->righe,
+                ])->values(),
         ]);
     }
 
