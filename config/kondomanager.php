@@ -36,6 +36,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tetto al singolo file dei documenti
+    |--------------------------------------------------------------------------
+    |
+    | In megabyte (Web Pro Italia, 23/11/2026). Assente, vuoto o 0 = i 20 MB di sempre. È il tetto
+    | che il programma si dà per un documento caricato nell'archivio; le altre porte (l'allegato di
+    | una fattura, l'importatore, la firma) tengono il loro. Vince sempre il più basso fra questo e
+    | i limiti del server: nell'immagine Docker l'avvio li alza da solo insieme a questo valore
+    | (docker/production/entrypoint.sh); fuori dall'immagine vanno alzati a mano `upload_max_filesize`
+    | e `post_max_size` di PHP e il limite del server web, altrimenti il numero mostrato resta il loro.
+    */
+    'limite_file_mb' => (int) env('LIMITE_FILE_MB', 0),
+
+    /*
+    |--------------------------------------------------------------------------
     | Dove vivono i documenti
     |--------------------------------------------------------------------------
     |

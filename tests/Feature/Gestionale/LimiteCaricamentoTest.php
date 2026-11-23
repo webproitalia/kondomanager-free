@@ -307,3 +307,37 @@ describe('il messaggio della nostra regola parla come una persona', function () 
             ->and($lista->errors()->first('a'))->toContain('2')->not->toContain(':max');
     });
 });
+
+// --- 23/11/2026 (Web Pro Italia): il tetto dei documenti lo può alzare chi ospita, per installazione ---
+
+it('senza LIMITE_FILE_MB il tetto dei documenti resta 20 MB', function () {
+    config(['kondomanager.limite_file_mb' => 0]);
+
+    expect(LimiteCaricamento::tetto())->toBe(20.0);
+});
+
+it('⚠️ con LIMITE_FILE_MB il tetto dei documenti è quello, ma vince ancora il più basso fra lui e il server', function () {
+    config(['kondomanager.limite_file_mb' => 50]);
+    $server = LimiteCaricamento::byteServer();
+
+    expect(LimiteCaricamento::tetto())->toBe(50.0)
+        // Il server delle prove può essere più basso o più alto di 50 MB: il limite effettivo è il minore dei due.
+        ->and(LimiteCaricamento::megabyte())->toBe(floor(min($server, 50 * 1048576) / 1048576 * 10) / 10)
+        ->and(LimiteCaricamento::regolaMax())->toBe((int) floor(LimiteCaricamento::megabyte() * 1024));
+});
+
+it('le porte con un tetto loro non salgono con LIMITE_FILE_MB', function () {
+    config(['kondomanager.limite_file_mb' => 50]);
+
+    // L'allegato di una fattura si dà 10 MB: resta 10 (o meno, se il server è più basso).
+    expect(LimiteCaricamento::megabyte(10.0))->toBeLessThanOrEqual(10.0);
+});
+
+it('una configurazione in cache da prima che la chiave esistesse dà il tetto di sempre', function () {
+    $tutta = config('kondomanager');
+    unset($tutta['limite_file_mb']);
+    config(['kondomanager' => $tutta]);
+
+    expect(LimiteCaricamento::tetto())->toBe(20.0);
+});
+

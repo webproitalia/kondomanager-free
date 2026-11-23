@@ -28,6 +28,21 @@ artisan() {
     runuser -u www-data -- php artisan "$@"
 }
 
+# 0. Il tetto al singolo file (LIMITE_FILE_MB). L'immagine nasce con 20 MB per file: PHP a 20M/25M e nginx a 30M. Chi
+#    ospita può alzarlo per un'installazione; qui i limiti del server salgono insieme, altrimenti il programma
+#    promette un numero che PHP o nginx poi rifiutano. Un valore assente, non numerico o sotto 20 lascia tutto com'è.
+case "${LIMITE_FILE_MB:-}" in
+    ''|*[!0-9]*) ;;
+    *)
+        if [ "${LIMITE_FILE_MB}" -gt 20 ]; then
+            printf 'upload_max_filesize = %sM\npost_max_size = %sM\n' "${LIMITE_FILE_MB}" "$((LIMITE_FILE_MB + 5))" \
+                > /usr/local/etc/php/conf.d/zzz-limite-file.ini
+            sed -i -E "s/client_max_body_size[[:space:]]+[0-9]+[mM];/client_max_body_size $((LIMITE_FILE_MB + 10))M;/" /etc/nginx/conf.d/default.conf
+            echo "Tetto al singolo file: ${LIMITE_FILE_MB} MB (PHP ${LIMITE_FILE_MB}M/$((LIMITE_FILE_MB + 5))M, nginx $((LIMITE_FILE_MB + 10))M)."
+        fi
+        ;;
+esac
+
 if [ -z "${APP_KEY:-}" ]; then
     echo "APP_KEY manca: senza, sessioni e dati cifrati non sono leggibili. Passala come variabile d'ambiente (php artisan key:generate --show per crearne una)." >&2
     exit 1

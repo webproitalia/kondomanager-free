@@ -28,8 +28,20 @@ namespace App\Support;
  */
 final class LimiteCaricamento
 {
-    /** Il tetto che il programma si dà comunque, indipendente dal server. */
+    /** Il tetto che il programma si dà comunque, indipendente dal server, quando chi ospita non ne ha scelto un altro. */
     private const TETTO_MB = 20.0;
+
+    /**
+     * Il tetto dei documenti di questa installazione (Web Pro Italia, 23/11/2026): `LIMITE_FILE_MB` se chi ospita
+     * l'ha impostato, altrimenti i 20 MB di sempre. Si legge con il ripiego: una configurazione messa in cache prima
+     * che la chiave esistesse non la contiene.
+     */
+    public static function tetto(): float
+    {
+        $scelto = (int) config('kondomanager.limite_file_mb', 0);
+
+        return $scelto > 0 ? (float) $scelto : self::TETTO_MB;
+    }
 
     /**
      * Converte una sigla di `php.ini` in byte. `2M` non è «2», ed è la trappola di partenza.
@@ -102,7 +114,7 @@ final class LimiteCaricamento
         $byte = min(
             self::daIni('upload_max_filesize'),
             self::daIni('post_max_size'),
-            (int) (($tettoMb ?? self::TETTO_MB) * 1024 * 1024),
+            (int) (($tettoMb ?? self::tetto()) * 1024 * 1024),
         );
 
         return floor($byte / 1048576 * 10) / 10;
@@ -112,7 +124,7 @@ final class LimiteCaricamento
      * Il valore da dare alla regola `max:` di Laravel, che ragiona in kilobyte.
      *
      * Si passa il tetto della porta quando ne ha uno diverso da quello dei documenti — vedi
-     * `megabyte()`. Senza argomento vale `TETTO_MB`, che è il comportamento di prima.
+     * `megabyte()`. Senza argomento vale il tetto dei documenti dell'installazione (`tetto()`: 20 MB, o `LIMITE_FILE_MB`).
      */
     public static function regolaMax(?float $tettoMb = null): int
     {
