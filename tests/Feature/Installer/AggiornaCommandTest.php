@@ -55,7 +55,7 @@ it('su un database installato porta a database i permessi nuovi e la versione, e
 
 it('le due vie d\'aggiornamento percorrono lo stesso elenco di passi, e l\'elenco è questo', function () {
     expect(array_keys(app(SystemFinalizer::class)->passiDatabase()))
-        ->toBe(['migrazioni', 'ruoli_e_permessi', 'comuni', 'ateco', 'versione']);
+        ->toBe(['migrazioni', 'ruoli_e_permessi', 'comuni', 'ateco', 'compiti_pagamento', 'versione']);
 
     $comando = file_get_contents(app_path('Console/Commands/AggiornaCommand.php'));
     $finalizer = file_get_contents(app_path('Services/System/SystemFinalizer.php'));

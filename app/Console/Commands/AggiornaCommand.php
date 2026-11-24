@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Schema;
  * aggiornamento fa dopo aver deployato uno zip, per chi il codice lo cambia in un altro modo —
  * un'immagine Docker nuova, un `git pull`. Sono i passi di `SystemFinalizer` che toccano il
  * database: migrazioni, permessi e mappa dei ruoli, elenco dei comuni, classificazione ATECO,
- * versione registrata. Non le cache né il collegamento di storage: chi chiama (l'entrypoint
- * dell'immagine) le fa da sé, nell'ordine giusto per il suo ambiente.
+ * compiti «Pagare» rimasti aperti senza niente da pagare, versione registrata. Non le cache né
+ * il collegamento di storage: chi chiama (l'entrypoint dell'immagine) le fa da sé, nell'ordine
+ * giusto per il suo ambiente.
  *
  * Perché non basta `migrate`: permessi, comuni e ATECO vivono nel codice e arrivano a database
  * solo con i loro seeder mirati — e `db:seed` intero non si rilancia mai su un'installazione
@@ -31,13 +32,14 @@ class AggiornaCommand extends Command
 {
     protected $signature = 'kondomanager:aggiorna';
 
-    protected $description = 'Allinea il database al codice in esecuzione (migrazioni, permessi, comuni, ATECO, versione); non fa nulla se è già allineato';
+    protected $description = 'Allinea il database al codice in esecuzione (migrazioni, permessi, comuni, ATECO, compiti «Pagare», versione); non fa nulla se è già allineato';
 
     private const ETICHETTE = [
         'migrazioni' => 'Migrazioni',
         'ruoli_e_permessi' => 'Ruoli e permessi',
         'comuni' => 'Elenco dei comuni',
         'ateco' => 'Classificazione ATECO',
+        'compiti_pagamento' => 'Compiti «Pagare» senza niente da pagare',
         'versione' => 'Versione registrata',
     ];
 

@@ -11,7 +11,9 @@ use App\Models\Documento;
 use App\Models\Esercizio;
 use App\Models\Fornitore;
 use App\Models\Saldo;
+use App\Observers\Gestionale\CompitoPagamentoFatturaObserver;
 use App\Traits\HasProtocolNumber;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Services\Gestionale\NettoNoteCollegate;
 use Illuminate\Support\Carbon;
 
+// Il compito «Pagare» della casella segue la fattura: si chiude con lo storno, l'eliminazione o un netto a zero (24/11/2026).
+#[ObservedBy([CompitoPagamentoFatturaObserver::class])]
 class FatturaPassiva extends Model
 {
     use RisolveIFigliDelleRotte;

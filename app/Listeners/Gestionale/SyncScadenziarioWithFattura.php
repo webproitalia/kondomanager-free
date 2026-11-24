@@ -8,7 +8,9 @@ use App\Events\Gestionale\FatturaRegistrata;
 use App\Helpers\MoneyHelper;
 use App\Models\CategoriaEvento;
 use App\Models\Evento;
+use App\Models\Gestionale\FatturaPassiva;
 use App\Models\Saldo;
+use App\Services\Gestionale\CompitiPagamentoFornitore;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
@@ -35,42 +37,14 @@ class SyncScadenziarioWithFattura implements ShouldQueue
         ]);
 
         // --- EVENTO PAGAMENTO ---
-        $start = $fattura->data_scadenza->copy()->setTime(9, 0);
-
-        Evento::updateOrCreate(
-            [
-                'meta->context->fattura_id' => $fattura->id,
-                'meta->type'                => 'pagamento_fornitore',
-            ],
-            [
-                'title'       => "Pagare {$fornitore->ragione_sociale} ({$condominio->nome})",
-                'start_time'  => $start,
-                'end_time'    => $start->copy()->addHour(),
-                'created_by'  => $userId,
-                'description' => "Scadenza fattura n. {$fattura->numero_documento}.\n Importo netto: ". MoneyHelper::format($fattura->netto_a_pagare),
-                'category_id' => $catAdmin->id,
-                'visibility'  => VisibilityStatus::HIDDEN->value ?? 'hidden',
-                'is_approved' => true,
-                'meta'        => [
-                    'type'             => 'pagamento_fornitore',
-                    'requires_action'  => ($fattura->stato_pagamento !== StatoPagamentoFattura::PAGATA),
-                    'is_completed'     => ($fattura->stato_pagamento === StatoPagamentoFattura::PAGATA),
-                    'condominio_nome'  => $condominio->nome,
-                    'importo'          => $fattura->netto_a_pagare,
-                    'fornitore'        => $fornitore->ragione_sociale,
-                    'numero_documento' => $fattura->numero_documento,
-                    'titolo_azione'    => 'Registra pagamento',
-                    'action_url'       => route('admin.gestionale.pagamenti-fornitori.create', [
-                        'condominio' => $condominio->id,
-                        'fattura_id' => $fattura->id,
-                    ]),
-                    'context'          => [
-                        'fattura_id'   => $fattura->id,
-                        'fornitore_id' => $fornitore->id,
-                    ],
-                ],
-            ]
-        )->condomini()->syncWithoutDetaching([$condominio->id]);
+        // Solo per un documento che ha davvero qualcosa da pagare (Web Pro Italia, 24/11/2026): mai per una nota di
+        // credito, per un netto a zero o a credito, per una fattura già stornata o pagata. La regola è una sola,
+        // `CompitiPagamentoFornitore::motivoChiusura()`, e si legge sulla fattura com'è adesso: il listener gira dopo il
+        // salvataggio, anche molto dopo se la coda ha un worker, e nel frattempo la fattura può essere cambiata.
+        $attuale = $fattura->fresh();
+        if ($attuale !== null && CompitiPagamentoFornitore::motivoChiusura($attuale) === null) {
+            $this->creaCompitoPagamento($attuale, $userId, $condominio, $fornitore, $catAdmin);
+        }
 
         // --- EVENTO RATIFICA SFORO (solo se la fattura è in sforo_motivato) ---
         // --- EVENTO 1: CONVOCAZIONE IMMEDIATA (Obbligo Legale Art. 1135) ---
@@ -231,5 +205,46 @@ class SyncScadenziarioWithFattura implements ShouldQueue
         // NOTA: il task F24/Ritenuta NON viene creato qui.
         // La ritenuta matura fiscalmente al momento del PAGAMENTO, non della fattura.
         // Il task viene creato da SyncF24WithPagamento listener su evento PagamentoRegistrato.
+    }
+
+    /** Il compito «Pagare <fornitore> (<condominio>)» della casella, legato alla fattura da `meta.context.fattura_id`. */
+    private function creaCompitoPagamento(FatturaPassiva $fattura, int $userId, $condominio, $fornitore, CategoriaEvento $catAdmin): void
+    {
+        $start = $fattura->data_scadenza->copy()->setTime(9, 0);
+
+        Evento::updateOrCreate(
+            [
+                'meta->context->fattura_id' => $fattura->id,
+                'meta->type'                => 'pagamento_fornitore',
+            ],
+            [
+                'title'       => "Pagare {$fornitore->ragione_sociale} ({$condominio->nome})",
+                'start_time'  => $start,
+                'end_time'    => $start->copy()->addHour(),
+                'created_by'  => $userId,
+                'description' => "Scadenza fattura n. {$fattura->numero_documento}.\n Importo netto: ". MoneyHelper::format($fattura->netto_a_pagare),
+                'category_id' => $catAdmin->id,
+                'visibility'  => VisibilityStatus::HIDDEN->value ?? 'hidden',
+                'is_approved' => true,
+                'meta'        => [
+                    'type'             => 'pagamento_fornitore',
+                    'requires_action'  => ($fattura->stato_pagamento !== StatoPagamentoFattura::PAGATA),
+                    'is_completed'     => ($fattura->stato_pagamento === StatoPagamentoFattura::PAGATA),
+                    'condominio_nome'  => $condominio->nome,
+                    'importo'          => $fattura->netto_a_pagare,
+                    'fornitore'        => $fornitore->ragione_sociale,
+                    'numero_documento' => $fattura->numero_documento,
+                    'titolo_azione'    => 'Registra pagamento',
+                    'action_url'       => route('admin.gestionale.pagamenti-fornitori.create', [
+                        'condominio' => $condominio->id,
+                        'fattura_id' => $fattura->id,
+                    ]),
+                    'context'          => [
+                        'fattura_id'   => $fattura->id,
+                        'fornitore_id' => $fornitore->id,
+                    ],
+                ],
+            ]
+        )->condomini()->syncWithoutDetaching([$condominio->id]);
     }
 }

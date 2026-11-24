@@ -67,6 +67,7 @@ class SystemFinalizer
             'ruoli_e_permessi' => fn () => $this->sincronizzaRuoliEPermessi(),
             'comuni' => fn () => $this->caricaElencoComuni(),
             'ateco' => fn () => $this->caricaClassificazioneAteco(),
+            'compiti_pagamento' => fn () => $this->riallineaCompitiPagamento(),
             'versione' => fn () => $this->alignDatabaseVersion(),
         ];
     }
@@ -192,6 +193,27 @@ class SystemFinalizer
             Log::info('Classificazione ATECO allineata');
         } catch (Exception $e) {
             Log::warning('Caricamento classificazione ATECO fallito', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Chiude i compiti «Pagare» della casella rimasti aperti senza niente da pagare: note di credito, fatture stornate,
+     * pagate, eliminate o con netto a zero (Web Pro Italia, 24/11/2026). Le versioni di prima li lasciavano aperti per
+     * sempre; da questa non nascono più e si chiudono da soli, e questo passo sistema quelli vecchi all'installazione
+     * della versione nuova. Rieseguibile: su un database già in pari non trova niente. Vedi
+     * `RiallineaCompitiPagamentoCommand`.
+     *
+     * Non solleva, come i seeder qui sopra: un aggiornamento non deve fallire per un promemoria. Il difetto che resterebbe
+     * è quello di prima, e il comando si può lanciare a mano.
+     */
+    public function riallineaCompitiPagamento(): void
+    {
+        try {
+            Artisan::call('kondomanager:riallinea-compiti-pagamento');
+
+            Log::info('Compiti «Pagare» riallineati', ['esito' => trim(Artisan::output())]);
+        } catch (\Throwable $e) {
+            Log::warning('Riallineamento dei compiti «Pagare» fallito', ['error' => $e->getMessage()]);
         }
     }
 

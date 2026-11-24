@@ -6,6 +6,8 @@ use App\Enums\StatoPagamentoFattura;
 use App\Events\Gestionale\PagamentoRegistrato;
 use App\Events\Gestionale\PagamentoStornato;
 use App\Models\Evento;
+use App\Models\Gestionale\FatturaPassiva;
+use App\Services\Gestionale\CompitiPagamentoFornitore;
 use App\Services\Gestionale\InboxService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
@@ -43,6 +45,12 @@ class SyncScadenziarioWithPagamento implements ShouldQueue
         $fatture = $pagamento->fatture()->get();
 
         foreach ($fatture as $fattura) {
+            // Un documento che non chiede un «Pagare» (nota di credito, netto a zero o a credito, fattura stornata) non se
+            // lo vede riaprire da un pagamento in parte: una nota di credito usata in parte restava «da pagare» (24/11/2026).
+            if ($this->nonChiedeIlCompito($fattura)) {
+                continue;
+            }
+
             $isPagata = ($fattura->stato_pagamento === StatoPagamentoFattura::PAGATA);
 
             // Trova l'evento Inbox relativo a questa fattura
@@ -75,6 +83,12 @@ class SyncScadenziarioWithPagamento implements ShouldQueue
         $fatture = $pagamento->fatture()->get();
 
         foreach ($fatture as $fattura) {
+            // Lo storno di una compensazione riapre il compito della fattura, non quello della nota di credito che la
+            // compensava: per una nota non c'è niente da pagare (24/11/2026).
+            if ($this->nonChiedeIlCompito($fattura)) {
+                continue;
+            }
+
             $inboxEvent = Evento::where('meta->context->fattura_id', $fattura->id)
                 ->where('meta->type', 'pagamento_fornitore')
                 ->first();
@@ -93,5 +107,16 @@ class SyncScadenziarioWithPagamento implements ShouldQueue
         }
 
         InboxService::clearAdminCache();
+    }
+
+    /**
+     * Il documento non chiede un «Pagare» per una ragione che un pagamento non cambia: nota di credito, netto a zero o a
+     * credito, fattura stornata o sparita. «Pagata» invece è proprio quello che questo listener segue, e resta a lui.
+     */
+    private function nonChiedeIlCompito(FatturaPassiva $fattura): bool
+    {
+        $motivo = CompitiPagamentoFornitore::motivoChiusura($fattura->fresh());
+
+        return $motivo !== null && $motivo !== CompitiPagamentoFornitore::PAGATA;
     }
 }
