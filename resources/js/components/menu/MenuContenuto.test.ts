@@ -61,7 +61,7 @@ const stubs = {
 
 const TUTTI = ['Accesso pannello amministratore', 'Gestisci impostazioni generali', 'Visualizza scadenze in agenda', 'Visualizza condomini', 'Visualizza anagrafiche',
     'Visualizza comunicazioni', 'Visualizza segnalazioni', 'Visualizza documenti archivio', 'Visualizza allegati segnalazioni', 'Importa dati'];
-const STUDIO = ['dashboard', 'agenda', 'condomini', 'persone', 'fornitori', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa'];
+const STUDIO = ['dashboard', 'agenda', 'quaderno', 'condomini', 'persone', 'fornitori', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa'];
 const SEZIONI = ['cruscotto', 'struttura', 'unita', 'tabelle', 'esercizi', 'gestioni', 'conti', 'rate', 'movimenti', 'assemblee', 'registrazioni'];
 
 let w: VueWrapper | null = null;
@@ -169,7 +169,7 @@ describe('il menu è un punto fermo', () => {
     test('entrando in un condominio lo studio resta a righe intere, con i nomi: niente griglia di icone', () => {
         const menu = monta('/admin/gestionale/7/immobili', { gestionale: true }, condominio);
         expect(menu.find('[data-menu-studio-compatto]').exists()).toBe(false);
-        expect(menu.findAll('[data-menu-voci="studio"] [data-menu-voce]').map((v) => v.text())).toEqual(['Dashboard', 'Agenda', 'Condomini', 'Persone', 'Fornitori', 'Bacheca', 'Segnalazioni', 'Documenti', 'Allegati', 'Importa dati']);
+        expect(menu.findAll('[data-menu-voci="studio"] [data-menu-voce]').map((v) => v.text())).toEqual(['Dashboard', 'Agenda', 'Quaderno', 'Condomini', 'Persone', 'Fornitori', 'Bacheca', 'Segnalazioni', 'Documenti', 'Allegati', 'Importa dati']);
         expect(menu.get('[data-menu-gruppo="studio"]').text()).toBe('Studio');
     });
 
@@ -502,8 +502,8 @@ describe('con la barra in alto: la colonna ha le sole sezioni del condominio', (
 
     test('nel cassetto del telefono ci sono anche le sezioni dello studio, nell\'ordine della barra («Condomini» ultima); quelle del condominio solo dentro un condominio', () => {
         menu.telefono = true;
-        // L'ordine della barra: le anagrafiche, l'agenda, le comunicazioni, i documenti, l'importazione, e in fondo i condomini.
-        const STUDIO = ['dashboard', 'persone', 'fornitori', 'agenda', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa', 'condomini'];
+        // L'ordine della barra: le anagrafiche, l'agenda e il quaderno, le comunicazioni, i documenti, l'importazione, e in fondo i condomini.
+        const STUDIO = ['dashboard', 'persone', 'fornitori', 'agenda', 'quaderno', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa', 'condomini'];
         const dentro = monta('/admin/gestionale/7/immobili', { gestionale: true, barra: true }, condominio);
         expect(fila(dentro)).toEqual([...STUDIO, '(condominio)', ...SEZIONI]);
         expect(dentro.find('[data-menu-fondo]').exists()).toBe(true);

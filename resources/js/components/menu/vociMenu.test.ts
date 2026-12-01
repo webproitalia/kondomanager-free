@@ -66,6 +66,7 @@ describe('lo studio: le voci della testata, nell\'ordine di chi viene dai gestio
         expect(studio.value.map((v) => [v.chiave, v.nome, v.href])).toEqual([
             ['dashboard', 'Dashboard', '/admin/dashboard'],
             ['agenda', 'Agenda', '/admin/eventi'],
+            ['quaderno', 'Quaderno', '/admin/quaderno'],
             ['condomini', 'Condomini', '/condomini'],
             ['persone', 'Persone', '/admin/anagrafiche'],
             ['fornitori', 'Fornitori', '/admin/fornitori'],

@@ -43,7 +43,9 @@ use Throwable;
  *  5. con `X-Kondo-Prova: 1` esegue una scrittura dentro una transazione che poi annulla, con posta, notifiche e
  *     code finte: dice se andrebbe a buon fine e con quali avvisi, senza lasciare traccia nel database.
  *  6. registra in `agenti_azioni` ogni scrittura e ogni richiesta rifiutata, letture comprese (metodo, percorso,
- *     rotta, esito e, se è un rifiuto, la frase del rifiuto e i nomi dei campi sbagliati; mai i dati inviati).
+ *     rotta, esito e, se è un rifiuto, la frase del rifiuto e i nomi dei campi sbagliati; mai i dati inviati). Dal
+ *     01/12/2026 ogni riga porta anche la voce del quaderno di lavoro che la chiave ha in corso: il «fatto» della voce
+ *     si conta da lì (`App\Services\Quaderno\RegistroQuaderno`).
  *
  * Cosa un agente NON può fare, qualunque sia il suo utente: accesso e password, 2FA, profilo, utenti, ruoli e
  * permessi, impostazioni (chiavi degli agenti comprese), backup e ripristino, aggiornamenti, installazione, log,
@@ -554,20 +556,50 @@ class AutenticaAgente
 
     private function registra(ChiaveAgente $chiave, Request $request, string $nome, int $stato, bool $prova, float $inizio, ?string $motivo = null, ?string $campi = null): void
     {
+        $riga = [
+            'chiave_id' => $chiave->id,
+            'metodo'    => $request->method(),
+            'percorso'  => Str::limit('/'.ltrim($request->path(), '/'), 490, ''),
+            'rotta'     => $nome ?: null,
+            'stato'     => $stato,
+            'motivo'    => $motivo !== null ? Str::limit($motivo, 390, '…') : null,
+            'campi'     => $campi !== null ? Str::limit($campi, 390, '…') : null,
+            'prova'     => $prova,
+            'durata_ms' => (int) round((microtime(true) - $inizio) * 1000),
+        ];
+
         try {
-            AzioneAgente::create([
-                'chiave_id' => $chiave->id,
-                'metodo'    => $request->method(),
-                'percorso'  => Str::limit('/'.ltrim($request->path(), '/'), 490, ''),
-                'rotta'     => $nome ?: null,
-                'stato'     => $stato,
-                'motivo'    => $motivo !== null ? Str::limit($motivo, 390, '…') : null,
-                'campi'     => $campi !== null ? Str::limit($campi, 390, '…') : null,
-                'prova'     => $prova,
-                'durata_ms' => (int) round((microtime(true) - $inizio) * 1000),
-            ]);
+            $voce = self::voceInCorso($chiave);
+
+            try {
+                AzioneAgente::create($riga + ($voce !== null ? ['quaderno_voce_id' => $voce] : []));
+            } catch (Throwable $e) {
+                // Il legame con il quaderno non deve mai costare la riga del registro (un aggiornamento rimasto a metà).
+                if ($voce === null) {
+                    throw $e;
+                }
+                AzioneAgente::create($riga);
+            }
         } catch (Throwable $e) {
             Log::warning('Agenti: registro non scritto', ['errore' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * La voce del quaderno di lavoro che la chiave ha in corso (Web Pro Italia, 01/12/2026): l'azione registrata la porta
+     * con sé, e il «fatto» della voce si conta dal registro (`App\Services\Quaderno\RegistroQuaderno`).
+     *
+     * Se il quaderno non c'è ancora (un aggiornamento a metà) non c'è nessuna voce, e la riga del registro si scrive come
+     * prima: la colonna si aggiunge solo quando una voce c'è, quindi solo quando la migrazione è passata.
+     */
+    private static function voceInCorso(ChiaveAgente $chiave): ?int
+    {
+        try {
+            $id = \App\Models\QuadernoVoce::where('chiave_agente_id', $chiave->id)->where('stato', \App\Models\QuadernoVoce::IN_CORSO)->latest('id')->value('id');
+
+            return $id !== null ? (int) $id : null;
+        } catch (Throwable) {
+            return null;
         }
     }
 

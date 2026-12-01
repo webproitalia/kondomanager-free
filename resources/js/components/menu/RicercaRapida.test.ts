@@ -90,7 +90,7 @@ describe('che cosa si trova', () => {
         const ricerca = monta('/admin/dashboard', {}, { inbox_count: 6 });
         await flushPromises();
         expect(gruppi(ricerca)).toEqual(['Studio', 'Apri un condominio', 'Altro']);
-        expect(vociDi(ricerca, 'Studio')).toEqual(['Dashboard', 'Agenda', 'Condomini', 'Persone', 'Fornitori', 'Bacheca', 'Segnalazioni', 'Documenti', 'Importa dati', 'Casella delle attività']);
+        expect(vociDi(ricerca, 'Studio')).toEqual(['Dashboard', 'Agenda', 'Quaderno', 'Condomini', 'Persone', 'Fornitori', 'Bacheca', 'Segnalazioni', 'Documenti', 'Importa dati', 'Casella delle attività']);
         expect(vociDi(ricerca, 'Apri un condominio')).toEqual(['Le Rose', 'I Tigli']);
         expect(vociDi(ricerca, 'Altro')).toEqual(['Impostazioni', 'Guida', 'Codice sorgente']);
     });

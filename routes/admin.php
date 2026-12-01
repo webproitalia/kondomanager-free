@@ -23,6 +23,7 @@ use App\Http\Controllers\Fornitori\FornitoreController;
 use App\Http\Controllers\Fornitori\FornitoreSituazioneDebitoriaController;
 use App\Http\Controllers\Newsletter\NewsletterController;
 use App\Http\Controllers\Notifications\NotificationPreferenceController;
+use App\Http\Controllers\Quaderno\QuadernoController;
 use App\Http\Controllers\Segnalazioni\CommentoController;
 use App\Http\Controllers\Segnalazioni\SegnalazioneApprovalController;
 use App\Http\Controllers\Segnalazioni\SegnalazioneController;
@@ -284,6 +285,23 @@ Route::prefix('admin')->as('admin.')
 
     Route::put('settings/notifications', [NotificationPreferenceController::class, 'update'])
         ->name('settings.notifications.update');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Il quaderno di lavoro (Web Pro Italia, 01/12/2026)
+    |--------------------------------------------------------------------------
+    | Chi ha lavorato per ultimo nel gestionale, che cosa ha fatto e da dove ripartire: lo scrivono gli assistenti AI con
+    | la loro chiave e le persone dalla pagina. È dello studio e non di un condominio (alcune voci sono di tutto lo
+    | studio): sta qui, con i permessi del pannello. Gli agenti con una chiave di modifica scrivono, quelli di sola
+    | lettura leggono. Vedi App\Http\Controllers\Quaderno\QuadernoController.
+    */
+    Route::controller(QuadernoController::class)->prefix('quaderno')->name('quaderno.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('{voce}', 'show')->whereNumber('voce')->name('show');
+        Route::patch('{voce}', 'update')->whereNumber('voce')->name('update');
+        Route::post('{voce}/chiudi', 'chiudi')->whereNumber('voce')->name('chiudi');
+    });
 
     // Il controllo di quadratura del giornale (bilancio di verifica in JSON, nessuna pagina lo
     // chiama) è uno strumento di sviluppo: esiste solo in `local` e in `testing`, dove lo usano i

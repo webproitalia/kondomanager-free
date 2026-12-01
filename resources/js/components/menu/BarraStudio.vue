@@ -12,7 +12,7 @@
  * ## Le voci
  *
  * Sono quelle di `vociMenu.ts` (stessi indirizzi, stessi permessi), raggruppate: Dashboard · Anagrafiche ▾ (Persone,
- * Fornitori) · Agenda · Comunicazioni ▾ (Bacheca, Segnalazioni) · Documenti ▾ (Documenti, Allegati) · Importa dati ·
+ * Fornitori) · Agenda · Quaderno · Comunicazioni ▾ (Bacheca, Segnalazioni) · Documenti ▾ (Documenti, Allegati) · Importa dati ·
  * Condomini ▾. Una tendina in cui l'utente vede una voce sola diventa un collegamento semplice. Resta accesa la sezione in
  * cui si è; dentro un condominio, «Condomini».
  *
@@ -78,6 +78,8 @@ const GRUPPI: { chiave: string; nome?: () => string; voci: string[] }[] = [
     { chiave: 'dashboard', voci: ['dashboard'] },
     { chiave: 'anagrafiche', nome: () => trans('appHeader.anagrafiche'), voci: ['persone', 'fornitori'] },
     { chiave: 'agenda', voci: ['agenda'] },
+    // Il quaderno di lavoro (Web Pro Italia, 01/12/2026): accanto all'agenda, le due voci su che cosa c'è da fare.
+    { chiave: 'quaderno', voci: ['quaderno'] },
     { chiave: 'comunicazioni', nome: () => trans('appHeader.comunicazioni'), voci: ['bacheca', 'segnalazioni'] },
     { chiave: 'archivio', nome: () => trans('appHeader.documenti'), voci: ['documenti', 'allegati'] },
     { chiave: 'importa', voci: ['importa'] },

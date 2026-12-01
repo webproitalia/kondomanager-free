@@ -44,7 +44,7 @@ import { usePage } from '@inertiajs/vue3';
 import { trans } from 'laravel-vue-i18n';
 import {
     Archive, ArrowUpDown, BookMarked, BookOpen, BookText, BriefcaseBusiness, Building, CalendarClock, DownloadCloud, Files, FileText, Folders,
-    Gavel, GitGraph, HandCoins, House, HousePlus, LayoutGrid, Library, ListPlus, LogIn, LogOut, Megaphone, Mic, Percent, Repeat2, Scale,
+    Gavel, GitGraph, HandCoins, House, HousePlus, LayoutGrid, Library, ListPlus, LogIn, LogOut, Megaphone, Mic, NotebookPen, Percent, Repeat2, Scale,
     Settings, Table2, Tags, UsersRound, Wallet,
 } from 'lucide-vue-next';
 import { usePermission } from '@/composables/permissions';
@@ -110,6 +110,7 @@ export const COLORI_SEZIONI: Record<string, string> = {
     documenti: '#1f9e8f',
     allegati: '#64748b',
     importa: '#4f9d4c',
+    quaderno: '#8d6e3f',
 
     cruscotto: '#5b67e8',
     struttura: '#2f8fd8',
@@ -144,7 +145,7 @@ interface Definizione extends Omit<VoceMenu, 'attiva' | 'colore' | 'figlie'> {
  * «Condomini» è l'ultima (Web Pro Italia, 21/11/2026): è la voce che fa entrare il menu laterale, e in fondo non spezza la fila
  * delle altre; ed essendo la più usata, l'ultimo posto la fa ritrovare subito.
  */
-export const ORDINE_BARRA = ['dashboard', 'persone', 'fornitori', 'agenda', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa', 'condomini'];
+export const ORDINE_BARRA = ['dashboard', 'persone', 'fornitori', 'agenda', 'quaderno', 'bacheca', 'segnalazioni', 'documenti', 'allegati', 'importa', 'condomini'];
 
 /** L'indirizzo senza la domanda e senza l'ancora: `/admin/eventi?mese=3` è la pagina `/admin/eventi`. */
 export const percorsoDi = (url: string): string => url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
@@ -202,6 +203,8 @@ export function useVociMenu(opzioni: { gestionale?: boolean } = {}) {
     const definizioniStudio = computed<Definizione[]>(() => [
         { chiave: 'dashboard', nome: trans('appHeader.dashboard'), titolo: trans('appHeader.dashboard'), href: generatePath('dashboard'), icona: LayoutGrid, esatta: true },
         { chiave: 'agenda', nome: trans('appHeader.agenda'), titolo: trans('appHeader.agenda'), href: generatePath('eventi'), icona: CalendarClock, permissions: [Permission.VIEW_EVENTS] },
+        // Il quaderno di lavoro (Web Pro Italia, 01/12/2026): chi ha lavorato per ultimo e da dove ripartire. Solo nel pannello, come le sue rotte.
+        ...(nelPannello.value ? [{ chiave: 'quaderno', nome: 'Quaderno', titolo: 'Quaderno di lavoro', href: '/admin/quaderno', icona: NotebookPen }] : []),
         { chiave: 'condomini', nome: trans('appHeader.condomini'), titolo: trans('appHeader.elencoCondomini'), href: '/condomini', icona: House, permissions: [Permission.VIEW_CONDOMINI] },
         { chiave: 'persone', nome: trans('appHeader.persone'), titolo: `${trans('appHeader.rubrica')}: ${trans('appHeader.anagrafiche').toLowerCase()}`, href: generatePath('anagrafiche'), icona: UsersRound, permissions: [Permission.VIEW_ANAGRAFICHE] },
         { chiave: 'fornitori', nome: trans('appHeader.fornitori'), titolo: `${trans('appHeader.rubrica')}: ${trans('appHeader.fornitori').toLowerCase()}`, href: generatePath('fornitori'), icona: BriefcaseBusiness, permissions: [Permission.VIEW_ANAGRAFICHE] },

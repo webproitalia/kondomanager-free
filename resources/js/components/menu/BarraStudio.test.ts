@@ -63,14 +63,16 @@ const tendina = (barra: VueWrapper, chiave: string) => barra.get(`[data-barra-vo
 const nelCondominio = { condominio: { id: 7, nome: 'Le Rose' }, esercizio: { id: 3, nome: 'Esercizio 2026' } };
 
 describe('le voci dello studio', () => {
-    test('nell\'ordine, raggruppate: Dashboard · Anagrafiche · Agenda · Comunicazioni · Documenti · Importa dati · Condomini, che è l\'ultima', () => {
+    test('nell\'ordine, raggruppate: Dashboard · Anagrafiche · Agenda · Quaderno · Comunicazioni · Documenti · Importa dati · Condomini, che è l\'ultima', () => {
         const barra = monta('/admin/dashboard');
-        expect(voci(barra)).toEqual(['dashboard', 'anagrafiche', 'agenda', 'comunicazioni', 'archivio', 'importa', 'condomini']);
-        expect(barra.findAll('[data-barra-voci] > [data-barra-voce]').map((v) => v.text())).toEqual(['Dashboard', 'Anagrafiche', 'Agenda', 'Comunicazioni', 'Documenti', 'Importa dati', 'Condomini']);
+        expect(voci(barra)).toEqual(['dashboard', 'anagrafiche', 'agenda', 'quaderno', 'comunicazioni', 'archivio', 'importa', 'condomini']);
+        expect(barra.findAll('[data-barra-voci] > [data-barra-voce]').map((v) => v.text())).toEqual(['Dashboard', 'Anagrafiche', 'Agenda', 'Quaderno', 'Comunicazioni', 'Documenti', 'Importa dati', 'Condomini']);
         expect(tendina(barra, 'anagrafiche').findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([['Persone', '/admin/anagrafiche'], ['Fornitori', '/admin/fornitori']]);
         expect(tendina(barra, 'comunicazioni').findAll('a').map((a) => a.attributes('href'))).toEqual(['/admin/comunicazioni', '/admin/segnalazioni']);
         expect(tendina(barra, 'archivio').findAll('a').map((a) => a.attributes('href'))).toEqual(['/admin/documenti', '/admin/allegati']);
         expect(barra.get('[data-barra-voce="agenda"]').attributes('href')).toBe('/admin/eventi');
+        // Il quaderno di lavoro (01/12/2026): un collegamento semplice, accanto all'agenda.
+        expect(barra.get('[data-barra-voce="quaderno"]').attributes('href')).toBe('/admin/quaderno');
     });
 
     test('il marchio porta alla dashboard', () => {
@@ -81,7 +83,7 @@ describe('le voci dello studio', () => {
 
     test('una tendina in cui si vede una voce sola è un collegamento semplice; una senza voci non c\'è', () => {
         const barra = monta('/admin/dashboard', {}, { permessi: TUTTI.filter((p) => ! ['Visualizza allegati segnalazioni', 'Visualizza segnalazioni', 'Importa dati'].includes(p)) });
-        expect(voci(barra)).toEqual(['dashboard', 'anagrafiche', 'agenda', 'bacheca', 'documenti', 'condomini']);
+        expect(voci(barra)).toEqual(['dashboard', 'anagrafiche', 'agenda', 'quaderno', 'bacheca', 'documenti', 'condomini']);
         expect(barra.get('[data-barra-voce="documenti"]').attributes('href')).toBe('/admin/documenti');
         expect(barra.get('[data-barra-voce="bacheca"]').element.tagName).toBe('A');
     });

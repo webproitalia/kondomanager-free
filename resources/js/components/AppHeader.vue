@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { getInitials } from '@/composables/useInitials';
 import { Link, usePage } from '@inertiajs/vue3';
-import { Settings, GitGraph, BookText, Folders, Megaphone, LayoutGrid, Menu, CalendarClock, House, SquareLibrary, Tags, ChevronRight, BriefcaseBusiness, UsersRound, List, DownloadCloud, Files } from 'lucide-vue-next';
+import { Settings, GitGraph, BookText, Folders, Megaphone, LayoutGrid, Menu, CalendarClock, House, SquareLibrary, Tags, ChevronRight, BriefcaseBusiness, UsersRound, List, DownloadCloud, Files, NotebookPen } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { usePermission } from "@/composables/permissions";
 import { Permission } from '@/enums/Permission';
@@ -97,6 +97,11 @@ const mainNavItems = computed<NavItem[]>(() => [
         }]
         : []),
     { type: 'link', title: trans('appHeader.agenda'), href: generatePath('eventi'), icon: CalendarClock, permissions: [Permission.VIEW_EVENTS] },
+    // Il quaderno di lavoro (Web Pro Italia, 01/12/2026): il passaggio di consegne fra assistenti AI e persone dello studio.
+    // Sta nel pannello, come le sue rotte: a un condòmino non compare.
+    ...(hasPermission([Permission.ACCESS_ADMIN_PANEL])
+        ? [{ type: 'link' as const, title: 'Quaderno', href: '/admin/quaderno', icon: NotebookPen }]
+        : []),
 ]);
 
 const rightNavItems = computed(() =>

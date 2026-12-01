@@ -108,6 +108,53 @@ Dal 23/11/2026 (Gestionale → Movimenti → Storico): i movimenti e i versament
 - **Leggere**: `admin.gestionale.storico.index` (lotti, righe a pagine con i filtri, totali delle righe filtrate, in centesimi) e `admin.gestionale.storico.scarica` (Excel).
 - **Eliminare un lotto** (`admin.gestionale.storico.lotti.destroy`) è permesso a un agente con una chiave di modifica: toglie solo righe di consultazione, che si ricaricano dal file, e serve per sostituire un caricamento sbagliato. In prova (`X-Kondo-Prova: 1`) risponde «Prova: verrebbe eliminato…».
 
+## Il quaderno di lavoro
+
+Dal 01/12/2026 (barra in alto → **Quaderno**, `/admin/quaderno`). Il passaggio di consegne fra chi lavora nel gestionale:
+ogni conversazione di un assistente ripartiva da zero e non sapeva che cosa aveva fatto la precedente («le chat non si
+coordinano, ripete gli errori»). Nel quaderno chi comincia legge da dove ripartire, e chi finisce scrive che cosa resta.
+
+- **Una voce = un lavoro**: chi (l'utente e, se c'è, la chiave dell'agente), quando è cominciato e finito, il condominio
+  (facoltativo: alcune voci sono di tutto lo studio), un titolo, `fatto` (che cosa è stato fatto), `da_fare` (che cosa
+  resta, da dove ripartire), `da_sapere` (problemi aperti: «il gestionale rifiuta X perché Y, non riprovare così»), lo
+  stato (`in_corso`, `in_attesa` = fermo, aspetta qualcuno, `finito`) e i riferimenti (`[{tipo, id, nota}]`: fatture,
+  assemblee, lotti…).
+- **Il «fatto» si riempie anche da solo.** Ogni azione registrata di una chiave porta la voce che la chiave ha in corso
+  (`agenti_azioni.quaderno_voce_id`). Ogni voce ha così il suo `registro`: per funzione le scritture riuscite, rifiutate
+  e le prove (`X-Kondo-Prova`), i rifiuti con la loro frase e quante volte, i condomìni toccati (letti dal percorso).
+  Le azioni sul quaderno stesso non si contano. L'assistente scrive il senso, il gestionale aggiunge i numeri veri.
+- **Lavoro senza voce**: la pagina (e la lettura di un agente) mostra anche, per chiave e per giorno, che cosa il registro
+  ha visto fare a una chiave mentre non aveva una voce aperta (ultimi 7 giorni, o dal giorno `dal`).
+- **Una sola voce in corso per chiave** (e per persona senza chiave): aprirne una nuova mette in attesa quella di prima, o
+  la chiude se si manda `precedente: finito`, e la risposta lo dice in un avviso. Due conversazioni con la stessa chiave
+  si accorgono così l'una dell'altra: chi aggiorna una voce messa in attesa in questo modo riceve l'avviso con la voce
+  nuova. Rimettere «in corso» la voce di un'altra chiave è rifiutato (422) con la frase che dice come continuare quel
+  lavoro (aprirne una propria e citarla nei riferimenti).
+- **Aggiornare**: i testi e il condominio mandati sostituiscono quelli di prima (si riscrive il punto della situazione,
+  non un diario); i riferimenti si aggiungono (stesso tipo e id: vale l'ultimo). `condominio_id: null` = tutto lo studio.
+- **Il condominio eliminato** non porta via la voce: resta con il nome di allora (`condominio.eliminato: true`).
+
+| Funzione | Che cosa fa |
+|---|---|
+| `admin.quaderno.index` (GET) | le voci dalla più recente (`voci`, a pagine, ognuna con il suo `registro`), `conteggi` per stato, `senza_voce`, le opzioni dei filtri. A un agente anche `aperte` (in corso e in attesa, al più 50) e `tu` (la sua chiave e la sua voce in corso). Filtri: `condominio` (id, oppure `studio`), `stato` (`in_corso`, `in_attesa`, `finito`, `aperte`), `chi` (`agenti`, `persone`, `chiave-ID`, `utente-ID`), `search`, `dal` (AAAA-MM-GG), `page`, `per_page` |
+| `admin.quaderno.show` (GET) | una voce con tutto il suo registro |
+| `admin.quaderno.store` (POST) | apre una voce: `titolo` obbligatorio; `condominio_id`, `fatto`, `da_fare`, `da_sapere`, `riferimenti`, `stato` (di serie `in_corso`), `precedente` (`in_attesa` di serie, o `finito`) |
+| `admin.quaderno.update` (PATCH) | aggiorna: gli stessi campi, tutti facoltativi |
+| `admin.quaderno.chiudi` (POST) | chiude: `stato` `finito` (di serie) o `in_attesa`, con gli ultimi `fatto`, `da_fare`, `da_sapere`; avvisa se non c'è scritto che cosa resta |
+
+A un agente le scritture rispondono in JSON: `salvato`, `prova`, `messaggio`, `avvisi`, `voce`. In prova
+(`X-Kondo-Prova: 1`) dicono che cosa farebbero e non resta niente (`voce.id` nullo per una voce nuova). Permessi: quelli
+del pannello; una chiave di sola lettura legge e basta. La pagina usa le stesse rotte: una persona scrive una nota (di
+serie «da riprendere», cioè in attesa), la corregge o la segna finita.
+
+Il server MCP di Web Pro Italia ha quattro scorciatoie (`quaderno_leggi`, `quaderno_apri`, `quaderno_aggiorna`,
+`quaderno_chiudi`) che scrivono subito, senza anteprima: sono appunti per i colleghi. Sulle installazioni senza
+quaderno rispondono con una frase.
+
+Codice: `App\Services\Quaderno\Quaderno` (aprire, aggiornare, chiudere), `App\Services\Quaderno\RegistroQuaderno` (i
+numeri dal registro), `App\Http\Controllers\Quaderno\QuadernoController`, `App\Models\QuadernoVoce`, la migrazione
+`2026_12_01_100000_create_quaderno_voci_table.php`, la pagina `resources/js/pages/quaderno/QuadernoIndex.vue`.
+
 ## Quando qualcosa va storto: limiti, contese, guasti
 
 *Web Pro Italia, 23/11/2026.* Un agente vede il gestionale solo da qui: la risposta gli deve dire che cosa fare.
@@ -162,5 +209,6 @@ Qualunque sia il suo utente: accesso e password, 2FA, profilo, utenti, ruoli e p
 - `app/Http/Middleware/AutenticaAgente.php`: riconoscimento della chiave, busta, anteprima, registro, divieti.
 - `app/Http/Controllers/Agenti/CatalogoAgentiController.php`: il catalogo.
 - `app/Http/Controllers/Impostazioni/ImpostazioniAgentiController.php` e `resources/js/pages/impostazioni/impostazioniAgenti.vue`: la pagina.
-- `app/Models/ChiaveAgente.php`, `app/Models/AzioneAgente.php`, migrazioni `2026_11_09_100000_create_agenti_tables.php` e `2026_11_15_100000_agenti_permesso_eliminare_e_motivo.php`.
+- `app/Models/ChiaveAgente.php`, `app/Models/AzioneAgente.php`, migrazioni `2026_11_09_100000_create_agenti_tables.php`, `2026_11_15_100000_agenti_permesso_eliminare_e_motivo.php` e `2026_12_01_100000_create_quaderno_voci_table.php` (la voce del quaderno su ogni azione).
+- `app/Services/Quaderno/`, `app/Http/Controllers/Quaderno/QuadernoController.php`, `app/Models/QuadernoVoce.php`: il quaderno di lavoro.
 - `app/Services/Condomini/EliminaCondominio.php`, `app/Http/Requests/Condominio/EliminaCondominioRequest.php`: eliminare un condominio con tutto il suo contenuto.
