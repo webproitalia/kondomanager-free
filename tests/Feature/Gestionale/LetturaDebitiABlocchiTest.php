@@ -70,7 +70,10 @@ function ldbPregressi($test): array
     $tutte = lcdScenario(['D' => ['dino', 1000]], 3, 'tutte_rate', [['dino', 'D', 9000]], 60000);
     lcdEmetti($test, $tutte, [1, 2, 3], '2026-01-02');
     $test->travelTo('2026-02-20 10:00:00');
-    lcdIncassa($test, $s, 'bice', [lcdQuota($s, 'bice', 1) => 10000], '2026-02-20');
+    // Bice versa € 100,00 sulla rata 1, che per lei è di € 75,00: € 25,00 in più, il «credito di oggi». Fino al 01/12/2026 la riga chiedeva
+    // € 100,00 sulla rata da 75: l'incasso usciva sbilanciato e cadeva con un 500, che `assertSessionHasNoErrors()` non vede, e la lettura
+    // girava senza il versamento. Ora una riga oltre il dovuto si rifiuta: il di più va nella parte in più.
+    lcdIncassa($test, $s, 'bice', [lcdQuota($s, 'bice', 1) => 7500], '2026-02-20', 2500);
     $test->travelTo('2026-06-10 10:00:00');
 
     return [$s, $prima, $tutte];

@@ -17,17 +17,28 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class FetchCapitoliPerGestioneController extends Controller
 {
     public function __invoke(Condominio $condominio, Request $request, SpesaPerVoceService $spesaPerVoce): JsonResponse
     {
+        // Fuori dal `try` (Web Pro Italia, 01/12/2026): dentro, un parametro che mancava diventava «Errore interno» con un 500,
+        // e l'agente leggeva che il guasto non dipendeva dai dati mandati. La gestione e l'esercizio devono essere di questo
+        // condominio: una gestione altrui rispondeva 403 «Unauthorized», un esercizio altrui passava e contava lo speso di quello.
+        $request->validate([
+            'gestione_id' => ['required', 'integer', Rule::exists('gestioni', 'id')->where('condominio_id', $condominio->id)],
+            'esercizio_id' => ['required', 'integer', Rule::exists('esercizi', 'id')->where('condominio_id', $condominio->id)],
+        ], [
+            'gestione_id.required' => 'Manca gestione_id: la gestione di cui leggere le voci del preventivo.',
+            'gestione_id.integer' => 'gestione_id è l\'id di una gestione, un numero.',
+            'gestione_id.exists' => 'La gestione :input non è di questo condominio: prendi l\'id fra le gestioni del condominio.',
+            'esercizio_id.required' => 'Manca esercizio_id: l\'esercizio di cui contare lo speso e gli altri piani (di solito quello del piano che stai preparando).',
+            'esercizio_id.integer' => 'esercizio_id è l\'id di un esercizio, un numero.',
+            'esercizio_id.exists' => 'L\'esercizio :input non è di questo condominio: prendi l\'id fra gli esercizi del condominio.',
+        ]);
+
         try {
-            $request->validate([
-                'gestione_id' => 'required|integer|exists:gestioni,id',
-                'esercizio_id' => 'required|integer|exists:esercizi,id'
-            ]);
-            
             $gestioneId = $request->input('gestione_id');
             $esercizioId = $request->input('esercizio_id');
             $currentPlanId = $request->input('piano_rate_id');
@@ -227,7 +238,9 @@ class FetchCapitoliPerGestioneController extends Controller
 
         } catch (\Exception $e) {
             Log::error('Errore residui finanziari: ' . $e->getMessage());
-            return response()->json(['error' => 'Errore interno'], 500);
+            // Con l'eccezione attaccata alla risposta: il ponte degli agenti scrive nel registro dove è caduto, invece di
+            // «nessun dettaglio disponibile».
+            return response()->json(['error' => 'Errore interno'], 500)->withException($e);
         }
     }
 

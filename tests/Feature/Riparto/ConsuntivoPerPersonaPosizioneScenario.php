@@ -185,7 +185,11 @@ function cpcRateEIncassi($test, array $s, array $emesse = [1, 2, 3, 4], array $v
                 continue;
             }
             $quota = lcdQuota($s, $chi, $n);
-            $importo ??= (int) DB::table('rate_quote')->where('id', $quota)->value('importo');
+            // Mai oltre la quota: con il già versato le quote di U1 scendono (€ 125,00, o € 106,40 con l'inquilino) e i € 200,00 della quarta
+            // le superavano. Fino al 01/12/2026 l'incasso intero di Neri usciva sbilanciato e cadeva con un 500, che `assertSessionHasNoErrors()`
+            // non vede: quei casi giravano senza i suoi versamenti. Ora una riga oltre il dovuto si rifiuta.
+            $dovuto = (int) DB::table('rate_quote')->where('id', $quota)->value('importo');
+            $importo = min($importo ?? $dovuto, $dovuto);
             if ($importo > 0) {
                 $righe[$quota] = $importo;
             }

@@ -11,6 +11,7 @@ use App\Exceptions\Gestionale\GestioneIncassoDaScegliereException;
 use App\Exceptions\Gestionale\DebitoNonDelPaganteException;
 use App\Exceptions\Gestionale\ParteInPiuSenzaRateException;
 use App\Exceptions\Gestionale\RataDellaParteInPiuDaScegliereException;
+use App\Exceptions\Gestionale\RigaOltreIlDovutoException;
 use App\Exceptions\Gestionale\TotaleIncassoNonCorrispondenteException;
 use App\Models\Condominio;
 use App\Models\Gestionale\RataQuote;
@@ -53,9 +54,10 @@ class StoreIncassoRateAction
      *
      * ## Cosa NON blocca, deliberatamente
      *
-     * Se il pagante ha una quota su quella rata ma è **già saldata**, si passa: è la corsa fra
-     * il caricamento della pagina e il salvataggio, non c'è niente da pagare ed è benigno.
-     * Trasformarlo in errore sostituirebbe un difetto con un altro.
+     * Se il pagante ha una quota su quella rata ma è **già saldata**, questa guardia passa: il debito
+     * è suo, e dirgli che è di un altro sarebbe la frase sbagliata. Non era benigno come si credeva —
+     * il denaro della riga non trovava dove andare e la scrittura usciva sbilanciata (pagina 500) —:
+     * lo ferma la guardia successiva, `guardiaRigheOltreIlDovuto()`, con la frase giusta.
      *
      * E non riguarda **di chi è il credito**: quella domanda l'ha chiusa la beta.46
      * (`:281-297`), che permette al credito di un comproprietario di pagare il debito del
@@ -104,6 +106,95 @@ class StoreIncassoRateAction
                 $intestatari
             );
         }
+    }
+
+    /**
+     * Le righe non chiedono su una rata più di quanto il pagante deve ancora (Web Pro Italia, 01/12/2026).
+     *
+     * Il ciclo del denaro paga con una riga le quote del pagante su quella rata, tutte (anche di più unità), fino al loro
+     * residuo. Quello che avanzava non finiva in nessuna riga: la scrittura usciva sbilanciata esattamente dell'avanzo e il
+     * controllo della partita doppia la fermava come guasto. Succedeva con una riga su una rata già pagata (anche un
+     * centesimo, per appoggiare un anticipo), con un centesimo di troppo, con la riga di un'unità in comproprietà che porta
+     * anche la parte dell'altro. Le righe della stessa rata si contano insieme, come le conta il ciclo.
+     *
+     * Si chiama due volte: prima della transazione, perché un rifiuto non apra niente; e in testa alla transazione con le
+     * quote bloccate, perché un altro incasso arrivato nel frattempo non lasci di nuovo un avanzo senza riga.
+     * Conta l'importo delle righe, non il solo denaro: una riga è «quanto pagare su questa rata», col denaro o col credito.
+     *
+     * @param  array<int|string,array{rata_id:int,importo:float}>  $pagamentiOrdinari
+     *
+     * @throws RigaOltreIlDovutoException
+     */
+    private function guardiaRigheOltreIlDovuto(array $pagamentiOrdinari, int $paganteId, int $condominioId, bool $blocca = false): void
+    {
+        $perRata = [];
+        foreach ($pagamentiOrdinari as $pagamento) {
+            $faro = RataQuote::find((int) $pagamento['rata_id']);
+            if (! $faro) {
+                continue; // Rata inesistente: la segnala il ciclo che scrive, con il suo errore.
+            }
+            $perRata[$faro->rata_id]['faro'] ??= $faro;
+            $perRata[$faro->rata_id]['chiesto'] = ($perRata[$faro->rata_id]['chiesto'] ?? 0) + MoneyHelper::toCents($pagamento['importo']);
+            $perRata[$faro->rata_id]['righe'] = ($perRata[$faro->rata_id]['righe'] ?? 0) + 1;
+            $perRata[$faro->rata_id]['immobili'][] = $faro->immobile_id;
+        }
+
+        foreach ($perRata as $rataId => $g) {
+            // Le stesse quote del ciclo del denaro, con la stessa regola sul residuo.
+            $dovuto = (int) RataQuote::where('rata_id', $rataId)
+                ->where('anagrafica_id', $paganteId)
+                ->where('importo', '>', 0)
+                ->when($blocca, fn ($q) => $q->lockForUpdate())
+                ->get()
+                ->sum(fn ($q) => max(0, $q->importo - $q->importo_pagato));
+
+            if ($g['chiesto'] > $dovuto) {
+                throw $this->rigaOltreIlDovuto($g['faro'], $paganteId, $condominioId, $g['chiesto'], $dovuto, $g['righe'], $g['immobili']);
+            }
+        }
+    }
+
+    /**
+     * Il rifiuto con le parole per chi registra: la rata come la mostra la situazione debitoria (numero, scadenza,
+     * gestione), chi altro deve qualcosa su quella rata nella stessa unità, e se il pagante ha altre rate su cui
+     * appoggiare un anticipo.
+     *
+     * @param  list<int|null>  $immobili
+     */
+    private function rigaOltreIlDovuto(RataQuote $faro, int $paganteId, int $condominioId, int $chiestoCents, int $dovutoCents, int $righe, array $immobili): RigaOltreIlDovutoException
+    {
+        $rata = $faro->rata()->with('pianoRate.gestione:id,nome')->first();
+        $dettagli = array_filter([
+            $rata?->data_scadenza ? 'scadenza ' . $rata->data_scadenza->format('d/m/Y') : null,
+            ($gestione = $rata?->pianoRate?->gestione?->nome) ? "gestione «{$gestione}»" : null,
+        ]);
+        $etichetta = 'rata n.' . ($rata->numero_rata ?? '?') . ($dettagli ? ' (' . implode(', ', $dettagli) . ')' : '');
+
+        $altri = RataQuote::with('anagrafica:id,nome')
+            ->where('rata_id', $faro->rata_id)
+            ->where('anagrafica_id', '!=', $paganteId)
+            ->whereIn('immobile_id', array_values(array_filter($immobili)))
+            ->where('importo', '>', 0)
+            ->whereColumn('importo_pagato', '<', 'importo')
+            ->get()
+            ->map(fn ($q) => $q->anagrafica?->nome)
+            ->filter()->unique()->values()->all();
+
+        $altreRate = $dovutoCents > 0 || RataQuote::where('anagrafica_id', $paganteId)
+            ->where('importo', '>', 0)
+            ->whereColumn('importo_pagato', '<', 'importo')
+            ->whereHas('rata.pianoRate', fn ($p) => $p->where('condominio_id', $condominioId))
+            ->exists();
+
+        return new RigaOltreIlDovutoException(
+            Anagrafica::find($paganteId)?->nome ?? "anagrafica #{$paganteId}",
+            $etichetta,
+            $chiestoCents,
+            $dovutoCents,
+            $righe,
+            $altri,
+            $altreRate,
+        );
     }
 
     /**
@@ -215,6 +306,7 @@ class StoreIncassoRateAction
         }
 
         $this->guardiaDebitoDelPagante($pagamentiOrdinari, (int) $validated['pagante_id']);
+        $this->guardiaRigheOltreIlDovuto($pagamentiOrdinari, (int) $validated['pagante_id'], $condominio->id);
 
         // Coda 167, 1.11.0-beta.40 (decisione 30): il pagante è la **posizione**, cioè il debitore, e il motore
         // continua a saldare le sue quote; `versato_da_id` dice chi ha versato davvero, se è un'altra persona. Non
@@ -304,6 +396,9 @@ class StoreIncassoRateAction
             $piano,
             $gestioneId
         ) {
+            // Di nuovo, con le quote bloccate: un altro incasso arrivato dopo il primo controllo può averle pagate.
+            $this->guardiaRigheOltreIlDovuto($pagamentiOrdinari, $paganteId, $condominio->id, blocca: true);
+
             $nomePagante   = Anagrafica::find($paganteId)->nome;
             $nomeVersatoDa = $versatoDaId !== null ? Anagrafica::find($versatoDaId)->nome : null;
             $cassa        = Cassa::with('contoContabile')->findOrFail($validated['cassa_id']);
@@ -379,6 +474,7 @@ class StoreIncassoRateAction
                 // Il denaro paga della riga quello che il credito non copre (`PianoCreditoIncasso`, 30.7 e 30.11).
                 $targetRataCents = $piano['contante'][$k] ?? MoneyHelper::toCents($pagamento['importo']);
                 $importoDaDistribuireCents = min($targetRataCents, $budgetCashCents);
+                $chiestoRigaCents = $importoDaDistribuireCents;
 
                 if ($importoDaDistribuireCents <= 0) continue;
 
@@ -443,9 +539,21 @@ class StoreIncassoRateAction
                     }
                 }
 
+                // Denaro della riga che non ha trovato una quota da pagare. Fino al 01/12/2026 diventava «eccedenza» e
+                // insieme usciva dal denaro da collocare, così l'eccedenza scritta qui sotto (il minore dei due) lo perdeva:
+                // la scrittura usciva sbilanciata esattamente di questa cifra, e il controllo della partita doppia la
+                // fermava come guasto. Con `guardiaRigheOltreIlDovuto()` in testa alla transazione non può più succedere; se
+                // succedesse, è lo stesso rifiuto, con le cifre di questa riga.
                 if ($importoDaDistribuireCents > 0) {
-                    $eccedenzaFinaleCents += $importoDaDistribuireCents;
-                    $budgetCashCents -= $importoDaDistribuireCents;
+                    throw $this->rigaOltreIlDovuto(
+                        $quotaFaro,
+                        $paganteId,
+                        $condominio->id,
+                        $chiestoRigaCents,
+                        $chiestoRigaCents - $importoDaDistribuireCents,
+                        1,
+                        [$quotaFaro->immobile_id],
+                    );
                 }
             }
 

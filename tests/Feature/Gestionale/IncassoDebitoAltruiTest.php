@@ -53,8 +53,11 @@ uses(RefreshDatabase::class);
  *   tutti i comproprietari): resta in 1.10.1 perché cambia la semantica della ricerca per
  *   immobile ed è una decisione di prodotto.
  * - La corsa fra il caricamento della pagina e il salvataggio, in cui il debito del pagante
- *   viene saldato da qualcun altro nel frattempo: lì non c'è niente da pagare ed è benigno,
- *   e la guardia lo lascia passare apposta. Nessun test lo esercita.
+ *   viene saldato da qualcun altro nel frattempo: questa guardia la lascia passare apposta (il
+ *   debito è suo). Non era benigna — il denaro della riga non trovava dove andare e l'incasso
+ *   cadeva con un 500 —: dal 01/12/2026 la ferma con la sua frase `guardiaRigheOltreIlDovuto()`,
+ *   e la prova sta in `IncassoRigaOltreIlDovutoTest`, insieme alla riga dell'unità in
+ *   comproprietà che porta anche la parte dell'altro intestatario.
  */
 function scenarioDueComproprietari(): object
 {
