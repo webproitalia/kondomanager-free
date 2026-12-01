@@ -114,7 +114,8 @@ it('sentinella — O-247-CAMPO: la sovrapposizione della stessa persona (Luca ha
     if ($caso === 'futura') {
         $s = b51aInizioSopra($this, ['inquilini' => []]);
         \Illuminate\Support\Facades\DB::table('anagrafica_immobile')->insert(['anagrafica_id' => $s['persone']['Luca']->id, 'immobile_id' => $s['unita']->id, 'tipologia' => 'inquilino',
-            'quota' => 50, 'attivo' => true, 'data_inizio' => '2026-09-01', 'data_fine' => '2026-11-30', 'created_at' => now(), 'updated_at' => now()]);
+            'quota' => 50, 'attivo' => true, 'data_inizio' => '2026-09-01', 'data_fine' => null, 'created_at' => now(), 'updated_at' => now()]);
+        // Senza fine (Web Pro Italia, 01/12/2026): con «fino al 30/11/2026» dall'1/12 la riga non era più in corso e rispondeva un'altra guardia.
         $dati = ['quota' => 50] + fds50ModuloInizio($s, 'Luca', '2026-07-01');
         $atteso = 'Luca è già inquilino di questa unità: non può entrare anche come inquilino.';
     } else {
