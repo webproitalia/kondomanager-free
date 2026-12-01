@@ -290,17 +290,15 @@ Route::prefix('admin')->as('admin.')
     |--------------------------------------------------------------------------
     | Il quaderno di lavoro (Web Pro Italia, 01/12/2026)
     |--------------------------------------------------------------------------
-    | Chi ha lavorato per ultimo nel gestionale, che cosa ha fatto e da dove ripartire: lo scrivono gli assistenti AI con
-    | la loro chiave e le persone dalla pagina. È dello studio e non di un condominio (alcune voci sono di tutto lo
-    | studio): sta qui, con i permessi del pannello. Gli agenti con una chiave di modifica scrivono, quelli di sola
-    | lettura leggono. Vedi App\Http\Controllers\Quaderno\QuadernoController.
+    | Le note lasciate alla fine di un lavoro, dagli assistenti AI con la loro chiave e dalle persone dalla pagina: chi
+    | comincia le legge e riparte da lì. È dello studio e non di un condominio (alcune note sono di tutto lo studio): sta
+    | qui, con i permessi del pannello. Gli agenti con una chiave di modifica scrivono, quelli di sola lettura leggono.
+    | Una nota si corregge solo da chi l'ha scritta. Vedi App\Http\Controllers\Quaderno\QuadernoController.
     */
     Route::controller(QuadernoController::class)->prefix('quaderno')->name('quaderno.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
-        Route::get('{voce}', 'show')->whereNumber('voce')->name('show');
         Route::patch('{voce}', 'update')->whereNumber('voce')->name('update');
-        Route::post('{voce}/chiudi', 'chiudi')->whereNumber('voce')->name('chiudi');
     });
 
     // Il controllo di quadratura del giornale (bilancio di verifica in JSON, nessuna pagina lo

@@ -2,44 +2,19 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Una voce del quaderno di lavoro (Web Pro Italia, 01/12/2026): un lavoro, con chi l'ha fatto, che cosa è stato fatto,
- * che cosa resta e da dove ripartire. Vedi la migrazione `create_quaderno_voci_table` e `App\Services\Quaderno\Quaderno`.
- *
- * Una sola voce «in corso» per chi lavora: per una chiave di agente, o per una persona senza chiave. Aprirne una nuova
- * mette in attesa (o chiude) quella di prima.
+ * Una nota del quaderno di lavoro (Web Pro Italia, 01/12/2026): scritta alla fine di un lavoro da un assistente AI o da
+ * una persona dello studio, con che cosa è stato fatto, da dove ripartire e che cosa sapere. Vedi la migrazione
+ * `create_quaderno_voci_table` e `App\Http\Controllers\Quaderno\QuadernoController`.
  */
 class QuadernoVoce extends Model
 {
-    public const IN_CORSO = 'in_corso';
-
-    public const IN_ATTESA = 'in_attesa';
-
-    public const FINITO = 'finito';
-
-    /** Gli stati, con il nome che si legge nella pagina e nelle risposte. */
-    public const STATI = [
-        self::IN_CORSO  => 'In corso',
-        self::IN_ATTESA => 'In attesa',
-        self::FINITO    => 'Finito',
-    ];
-
     protected $table = 'quaderno_voci';
 
-    protected $fillable = [
-        'titolo', 'stato', 'condominio_id', 'condominio_nome', 'user_id', 'chiave_agente_id', 'autore',
-        'fatto', 'da_fare', 'da_sapere', 'riferimenti', 'inizio_at', 'fine_at', 'messa_in_attesa_da', 'aggiornata_da',
-    ];
-
-    protected $casts = [
-        'riferimenti' => 'array',
-        'inizio_at'   => 'datetime',
-        'fine_at'     => 'datetime',
-    ];
+    protected $fillable = ['condominio_id', 'condominio_nome', 'user_id', 'chiave_agente_id', 'autore', 'fatto', 'da_fare', 'da_sapere'];
 
     public function condominio(): BelongsTo
     {
@@ -56,20 +31,7 @@ class QuadernoVoce extends Model
         return $this->belongsTo(ChiaveAgente::class, 'chiave_agente_id');
     }
 
-    public function sospesaDa(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'messa_in_attesa_da');
-    }
-
-    /** Le voci di chi lavora: la stessa chiave, oppure la stessa persona senza chiave. */
-    public function scopeDi(Builder $query, ?User $utente, ?ChiaveAgente $chiave): Builder
-    {
-        return $chiave
-            ? $query->where('chiave_agente_id', $chiave->id)
-            : $query->whereNull('chiave_agente_id')->where('user_id', $utente?->id);
-    }
-
-    /** La voce è di chi lavora adesso? Stessa chiave; o, per una persona, stesso utente e nessuna chiave. */
+    /** La nota è di chi la vuole correggere? Lo stesso assistente (stessa chiave), o la stessa persona dalla pagina. */
     public function diChi(?User $utente, ?ChiaveAgente $chiave): bool
     {
         return $chiave

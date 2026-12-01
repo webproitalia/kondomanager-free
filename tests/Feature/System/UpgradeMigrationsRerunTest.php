@@ -293,44 +293,38 @@ it('resta rieseguibile dopo un\'interruzione a metà', function (string $file) {
     '2026_11_23_100000_create_storico_tables',
     // Web Pro Italia, 23/11/2026: il contatore dei numeri di protocollo — una tabella con la sua chiave unica, creata solo se non c'è.
     '2026_11_23_110000_create_protocolli_contatori_table',
-    // Web Pro Italia, 01/12/2026: il quaderno di lavoro — la tabella, cinque indici e quattro chiavi esterne (tutte SET NULL), più la
-    // colonna e l'indice della voce sul registro degli agenti: undici statement su MySQL, ognuno con la sua guardia. Lo stato a metà
-    // lo prova il test sotto.
+    // Web Pro Italia, 01/12/2026: il quaderno di lavoro — la tabella delle note, tre indici e tre chiavi esterne (tutte SET NULL), sette
+    // statement su MySQL, ognuno con la sua guardia. Lo stato a metà lo prova il test sotto.
     '2026_12_01_100000_create_quaderno_voci_table',
 ]);
 
-it('la migrazione del quaderno di lavoro interrotta dopo la tabella si riprende: indici, chiavi e la colonna del registro', function () {
+it('la migrazione del quaderno di lavoro interrotta dopo la tabella si riprende e mette gli indici e le chiavi', function () {
     $path = database_path('migrations/2026_12_01_100000_create_quaderno_voci_table.php');
     expect(file_exists($path))->toBeTrue('Migrazione non trovata: 2026_12_01_100000_create_quaderno_voci_table');
     $migration = require $path;
 
     $indici = fn () => collect(Schema::getIndexes('quaderno_voci'))->pluck('name')->filter(fn ($n) => str_starts_with($n, 'quaderno_'))->sort()->values()->all();
     $chiavi = fn () => collect(Schema::getForeignKeys('quaderno_voci'))->map(fn ($k) => implode(',', $k['columns']).'>'.$k['foreign_table'].' '.strtolower((string) $k['on_delete']))->sort()->values()->all();
-    $registro = fn () => [Schema::hasColumn('agenti_azioni', 'quaderno_voce_id'), Schema::hasIndex('agenti_azioni', 'agenti_azioni_quaderno_voce_id_index')];
-    $pieno = [$indici(), $chiavi(), $registro()];
+    $pieno = [$indici(), $chiavi()];
 
-    expect($pieno[0])->toHaveCount(5)
-        ->and($pieno[1])->toBe(['chiave_agente_id>agenti_chiavi set null', 'condominio_id>condomini set null', 'messa_in_attesa_da>quaderno_voci set null', 'user_id>users set null'])
-        ->and($pieno[2])->toBe([true, true]);
+    expect($pieno[0])->toBe(['quaderno_voci_chiave_index', 'quaderno_voci_condominio_index', 'quaderno_voci_created_at_index'])
+        ->and($pieno[1])->toBe(['chiave_agente_id>agenti_chiavi set null', 'condominio_id>condomini set null', 'user_id>users set null']);
 
-    // Lo stato a metà: la tabella c'è; indici, chiavi esterne e la colonna del registro no.
+    // Lo stato a metà: la tabella c'è, indici e chiavi esterne no.
     Schema::table('quaderno_voci', function (\Illuminate\Database\Schema\Blueprint $table) {
-        foreach (['condominio_id', 'user_id', 'chiave_agente_id', 'messa_in_attesa_da'] as $colonna) {
+        foreach (['condominio_id', 'user_id', 'chiave_agente_id'] as $colonna) {
             $table->dropForeign([$colonna]);
         }
     });
     Schema::table('quaderno_voci', function (\Illuminate\Database\Schema\Blueprint $table) {
-        $table->dropIndex('quaderno_voci_stato_index');
-        $table->dropIndex('quaderno_voci_chiave_stato_index');
-        $table->dropIndex('quaderno_voci_updated_at_index');
+        $table->dropIndex('quaderno_voci_created_at_index');
+        $table->dropIndex('quaderno_voci_chiave_index');
     });
-    Schema::table('agenti_azioni', fn (\Illuminate\Database\Schema\Blueprint $table) => $table->dropIndex('agenti_azioni_quaderno_voce_id_index'));
-    Schema::table('agenti_azioni', fn (\Illuminate\Database\Schema\Blueprint $table) => $table->dropColumn('quaderno_voce_id'));
-    expect($chiavi())->toBe([])->and($indici())->toHaveCount(2)->and($registro())->toBe([false, false]);
+    expect($chiavi())->toBe([])->and($indici())->toHaveCount(1);
 
     $migration->up();
 
-    expect([$indici(), $chiavi(), $registro()])->toEqual($pieno);
+    expect([$indici(), $chiavi()])->toEqual($pieno);
 });
 
 it('la migrazione dello storico interrotta dopo le tabelle e prima degli indici e delle chiavi si riprende e li mette', function () {
