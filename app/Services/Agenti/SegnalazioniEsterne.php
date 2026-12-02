@@ -346,7 +346,7 @@ class SegnalazioniEsterne
             ->map(fn (Commento $c) => [
                 'id'     => $c->id,
                 'testo'  => $c->corpo,
-                'autore' => $c->autore?->name ?? 'Studio',
+                'autore' => $c->autore?->name ?? 'Amministratore',
                 'quando' => $c->created_at?->toIso8601String(),
             ])->values()->all();
     }
