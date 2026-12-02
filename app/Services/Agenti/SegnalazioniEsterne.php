@@ -310,7 +310,9 @@ class SegnalazioniEsterne
             $autore = trim((string) ($c['autore'] ?? '')) ?: 'Condòmino';
             $daStudio = ($c['da'] ?? '') === 'studio';
             $interna = ! empty($c['interna']);
-            $intestazione = $interna ? "[Nota interna dello studio] {$autore}" : ($daStudio ? "{$autore} (studio, dall'app)" : "{$autore} (dall'app)");
+            // «amministratore» e non «studio» nei testi che si leggono (Web Pro Italia, 02/12/2026). Il prefisso «[Nota interna»
+            // resta uguale: è da lì che l'app riconosce le note interne. `da: studio` è il valore che manda l'app, e non cambia.
+            $intestazione = $interna ? "[Nota interna dell'amministratore] {$autore}" : ($daStudio ? "{$autore} (amministratore, dall'app)" : "{$autore} (dall'app)");
             if (! empty($c['foto'])) {
                 $corpo = trim($corpo.' ['.(int) $c['foto'].' foto, si vedono nell\'app]');
             }
