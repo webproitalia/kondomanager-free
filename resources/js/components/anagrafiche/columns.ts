@@ -6,7 +6,7 @@ import { usePermission } from "@/composables/permissions"
 import { trans } from 'laravel-vue-i18n'
 import AnagraficheStack from '@/components/AnagraficheStack.vue'
 import { Badge } from '@/components/ui/badge'
-import { User, MapPin, Mail, Smartphone, Phone, ArrowRight, PhoneOff } from 'lucide-vue-next' 
+import { User, MapPin, Mail, Smartphone, Phone, ArrowRight, PhoneOff, AlertTriangle } from 'lucide-vue-next' 
 import type { ColumnDef } from '@tanstack/vue-table'
 import type { Anagrafica } from '@/types/anagrafiche'
 import type { Building } from '@/types/buildings'
@@ -35,9 +35,21 @@ export const columns: ColumnDef<Anagrafica>[] = [
         
         // Contenitore Nome e CF
         h('div', { class: 'flex flex-col items-start gap-1 min-w-0' }, [
-            h('span', {
-                class: 'font-bold text-sm text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate capitalize leading-tight',
-            }, anagrafica.nome),
+            h('span', { class: 'flex items-center gap-1.5 min-w-0 max-w-full' }, [
+                h('span', {
+                    class: 'font-bold text-sm text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate capitalize leading-tight',
+                }, anagrafica.nome),
+
+                // Il segno «da verificare» (Web Pro Italia, 02/12/2026): una scheda nata dall'app dei condòmini senza essere
+                // riconosciuta, che può essere un doppione. Il motivo sta nel suggerimento; la scheda lo mostra per intero.
+                anagrafica.da_verificare ? h('span', {
+                    class: 'shrink-0 text-amber-500 dark:text-amber-400',
+                    title: `Da verificare: ${anagrafica.da_verificare}`,
+                    'aria-label': `Da verificare: ${anagrafica.da_verificare}`,
+                    role: 'img',
+                    'data-testid': 'segno-da-verificare',
+                }, [h(AlertTriangle, { class: 'w-4 h-4', 'aria-hidden': 'true' })]) : null,
+            ]),
             
             codiceFiscale ? h('span', { 
                 class: 'px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-tighter bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-md border border-indigo-100 dark:border-indigo-800' 

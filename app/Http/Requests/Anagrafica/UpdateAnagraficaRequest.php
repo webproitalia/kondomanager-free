@@ -50,7 +50,13 @@ class UpdateAnagraficaRequest extends FormRequest
             'scadenza_documento'  => $this->scadenzaDocumentoCambiata() ? 'nullable|date|after:today' : 'nullable|date',
             'data_nascita'        => 'nullable|date|before:today',
             'note'                => 'nullable|string',
-            'condomini'           => ['nullable', 'array', Rule::exists('condomini', 'id')]
+            'condomini'           => ['nullable', 'array', Rule::exists('condomini', 'id')],
+            // ⚠️ Il segno «da verificare» cambia SOLO se la chiave c'è nella richiesta (Web Pro Italia, 02/12/2026): con un
+            // testo lo mette o lo riscrive, con `null` lo toglie, senza la chiave resta com'è. Per questo non sta in
+            // `prepareForValidation()`, che riscrive email, PEC e date anche quando mancano (e così le svuota). L'app dei
+            // condòmini modifica email e telefono senza mandarlo, e il modulo della pagina non lo manda: nessuno dei due
+            // deve togliere il segno. Lo toglie «Segna come verificata» (`AnagraficaController::verificata`).
+            'da_verificare'       => 'sometimes|nullable|string|max:1000',
         ];
     }
 

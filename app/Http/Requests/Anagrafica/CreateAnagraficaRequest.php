@@ -52,6 +52,9 @@ class CreateAnagraficaRequest extends FormRequest
             'data_nascita'        => 'nullable|date|before:today',
             'note'                => 'nullable|string',
             'condomini'           => ['nullable','array',Rule::exists('condomini', 'id')],
+            // Il segno «da verificare», con il motivo in una frase: lo manda l'app dei condòmini per la scheda di chi si
+            // è iscritto senza essere riconosciuto, che può essere un doppione (Web Pro Italia, 02/12/2026).
+            'da_verificare'       => 'nullable|string|max:1000',
         ];
     }
 

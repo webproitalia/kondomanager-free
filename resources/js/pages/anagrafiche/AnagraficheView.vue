@@ -24,6 +24,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AnagraficaLayout from '@/layouts/anagrafiche/AnagraficaLayout.vue';
 import Alert from '@/components/Alert.vue';
 import PageHeaderGuide from '@/components/PageHeaderGuide.vue';
+import RiquadroDaVerificare from '@/components/anagrafiche/RiquadroDaVerificare.vue';
 import { usePermission } from '@/composables/permissions';
 import { Permission } from '@/enums/Permission';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -56,6 +57,8 @@ const props = defineProps<{
     telefono: string | null;
     cellulare: string | null;
     codice_fiscale: string | null;
+    /** Il motivo del segno «da verificare»; null per una scheda normale (Web Pro Italia, 02/12/2026). */
+    da_verificare?: string | null;
     condomini?: Array<{ id: number; nome: string }>;
     [chiave: string]: unknown;
   };
@@ -164,6 +167,9 @@ function etichettaRuolo(tipologia: string | null): string {
       <div v-if="flashMessage" class="py-3">
         <Alert :message="flashMessage.message" :type="flashMessage.type" />
       </div>
+
+      <!-- Una scheda nata dall'app dei condòmini senza essere riconosciuta: può essere un doppione (Web Pro Italia, 02/12/2026). -->
+      <RiquadroDaVerificare v-if="anagrafica.da_verificare" :anagrafica-id="anagrafica.id" :motivo="anagrafica.da_verificare" />
 
       <div class="w-full">
         <AnagraficaLayout>

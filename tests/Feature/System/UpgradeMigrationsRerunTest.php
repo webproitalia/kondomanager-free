@@ -296,6 +296,8 @@ it('resta rieseguibile dopo un\'interruzione a metà', function (string $file) {
     // Web Pro Italia, 01/12/2026: il quaderno di lavoro — la tabella delle note, tre indici e tre chiavi esterne (tutte SET NULL), sette
     // statement su MySQL, ognuno con la sua guardia. Lo stato a metà lo prova il test sotto.
     '2026_12_01_100000_create_quaderno_voci_table',
+    // Web Pro Italia, 02/12/2026: il segno «da verificare» sulle anagrafiche — una colonna, aggiunta solo se non c'è.
+    '2026_12_02_100000_add_da_verificare_to_anagrafiche_table',
 ]);
 
 it('la migrazione del quaderno di lavoro interrotta dopo la tabella si riprende e mette gli indici e le chiavi', function () {

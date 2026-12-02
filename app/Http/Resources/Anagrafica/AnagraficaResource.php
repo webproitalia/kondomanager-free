@@ -26,6 +26,9 @@ class AnagraficaResource extends JsonResource
             'pec'              => $this->pec,
             'telefono'         => $this->telefono,
             'cellulare'        => $this->cellulare,
+            // Il motivo del segno «da verificare» (NULL per una scheda normale): l'elenco ci mette il triangolino giallo, la
+            // scheda il riquadro, e lo leggono anche gli assistenti collegati (Web Pro Italia, 02/12/2026).
+            'da_verificare'    => $this->da_verificare,
             'condomini'        => CondominioResource::collection($this->whenLoaded('condomini'))
         ];
     }

@@ -30,7 +30,10 @@ class Anagrafica extends Model
         'data_nascita',
         'telefono',
         'cellulare',
-        'note'
+        'note',
+        // Il motivo per cui la scheda va controllata (un possibile doppione nato dall'app dei condòmini); NULL è la
+        // scheda normale. Lo scrive la creazione, lo toglie «Segna come verificata» (Web Pro Italia, 02/12/2026).
+        'da_verificare',
     ];
 
     /**

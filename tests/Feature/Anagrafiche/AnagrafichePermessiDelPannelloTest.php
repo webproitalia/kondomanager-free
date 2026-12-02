@@ -106,9 +106,10 @@ test('decisione 137 — l\'amministratore apre, crea, modifica ed elimina le ana
     $this->actingAs($admin)->get(route('admin.anagrafiche.show', $this->mario))->assertOk();
     $this->actingAs($admin)->get(route('admin.anagrafiche.create'))->assertOk();
 
+    // Dopo la creazione l'elenco porta l'id della scheda nuova (`?creata=`, Web Pro Italia, 02/12/2026).
     $this->actingAs($admin)->post(route('admin.anagrafiche.store'), [
         'nome' => 'Nuova persona', 'indirizzo' => 'Via Nuova 3', 'condomini' => [$this->aurora->id],
-    ])->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index'));
+    ])->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index', ['creata' => Anagrafica::where('nome', 'Nuova persona')->value('id')]));
     $this->actingAs($admin)->put(route('admin.anagrafiche.update', $this->mario), anagPannelloModulo($this, $admin, $this->mario, ['nome' => 'Mario Rossi Bianchi']))
         ->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index'));
     $this->actingAs($admin)->from(route('admin.anagrafiche.index'))->delete(route('admin.anagrafiche.destroy', $daEliminare))
@@ -128,9 +129,10 @@ test('decisione 137 — il collaboratore apre, crea e modifica le anagrafiche co
     $this->actingAs($collaboratore)->get(route('admin.anagrafiche.show', $this->mario))->assertOk();
     $this->actingAs($collaboratore)->get(route('admin.anagrafiche.create'))->assertOk();
 
+    // Dopo la creazione l'elenco porta l'id della scheda nuova (`?creata=`, Web Pro Italia, 02/12/2026).
     $this->actingAs($collaboratore)->post(route('admin.anagrafiche.store'), [
         'nome' => 'Nuova persona', 'indirizzo' => 'Via Nuova 3', 'condomini' => [$this->aurora->id],
-    ])->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index'));
+    ])->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index', ['creata' => Anagrafica::where('nome', 'Nuova persona')->value('id')]));
     $this->actingAs($collaboratore)->put(route('admin.anagrafiche.update', $this->mario), anagPannelloModulo($this, $collaboratore, $this->mario, ['nome' => 'Mario Rossi Bianchi']))
         ->assertSessionHasNoErrors()->assertRedirect(route('admin.anagrafiche.index'));
     // «Elimina anagrafiche» non è fra i permessi del collaboratore di serie.

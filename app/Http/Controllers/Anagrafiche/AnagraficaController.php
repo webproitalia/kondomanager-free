@@ -82,6 +82,8 @@ class AnagraficaController extends Controller
                     $q->whereIn('condomini.id', $condominiIds);
                 });
             })
+            // Solo le schede con il segno «da verificare» (Web Pro Italia, 02/12/2026).
+            ->when($request->boolean('da_verificare'), fn ($query) => $query->whereNotNull('da_verificare'))
             ->tap(fn ($q) => $this->ordina($q, $validated, AnagraficaIndexRequest::colonneOrdinabili(), predefinita: 'nome', versoPredefinito: 'asc'))
             ->paginate($validated['per_page'])
             ->withQueryString();
@@ -95,9 +97,12 @@ class AnagraficaController extends Controller
                 'total'        => $anagrafiche->total(),
             ],
             // Aggiungiamo condominio_id ai filtri passati al frontend
-            'filters' => request()->only(['nome', 'condominio_id']), 
+            'filters' => request()->only(['nome', 'condominio_id', 'da_verificare']),
             'sort'      => $validated['sort'] ?? null,
             'direction' => $validated['direction'] ?? null,
+            // Quante schede aspettano un controllo, su tutta la rubrica e non solo su questa pagina: il numero sta sul filtro
+            // «Da verificare», perché lo studio sappia che ce ne sono senza doverlo accendere (Web Pro Italia, 02/12/2026).
+            'da_verificare_count' => Anagrafica::whereNotNull('da_verificare')->count(),
         ]);
     }
 
@@ -149,7 +154,7 @@ class AnagraficaController extends Controller
 
             DB::commit();
 
-            return $this->dopoIlSalvataggio($anagrafica)->with(
+            return $this->dopoIlSalvataggio($anagrafica, creata: true)->with(
                 $this->flashSuccess(__('anagrafiche.success_create_anagrafica'))
             );
 
@@ -174,13 +179,17 @@ class AnagraficaController extends Controller
      * su misura può salvare senza consultare l'elenco. A chi lo consulta si torna all'elenco, come prima; agli altri il
      * modulo della persona salvata, quello di modifica se la può modificare, se no un modulo nuovo (chi arriva qui ha
      * appena creato o modificato, quindi uno dei due gli si apre). Il messaggio, di riuscita o d'errore, va con lui.
+     *
+     * Dopo una creazione riuscita l'indirizzo dell'elenco porta `?creata={id}` (Web Pro Italia, 02/12/2026): chi crea
+     * dal ponte degli agenti (l'app dei condòmini) riceve solo `rimanda_a`, e da lì legge l'id della scheda nuova. La
+     * pagina lo ignora: non è fra i filtri, e sparisce al primo filtro o cambio di pagina.
      */
-    private function dopoIlSalvataggio(?Anagrafica $anagrafica): \Illuminate\Http\RedirectResponse
+    private function dopoIlSalvataggio(?Anagrafica $anagrafica, bool $creata = false): \Illuminate\Http\RedirectResponse
     {
         $utente = request()->user();
 
         if ($utente->can('viewAny', Anagrafica::class)) {
-            return to_route('admin.anagrafiche.index');
+            return to_route('admin.anagrafiche.index', $creata && $anagrafica !== null ? ['creata' => $anagrafica->id] : []);
         }
 
         if ($anagrafica !== null && $utente->can('update', $anagrafica)) {
@@ -337,6 +346,28 @@ class AnagraficaController extends Controller
             );
         }
 
+    }
+
+    /**
+     * «Segna come verificata»: toglie il segno «da verificare» dalla scheda (Web Pro Italia, 02/12/2026).
+     *
+     * Il segno lo mette chi crea la scheda (l'app dei condòmini, per chi si iscrive senza essere riconosciuto) con il motivo
+     * in una frase; lo studio controlla che non sia il doppione di una persona già in rubrica e lo toglie da qui. Stesso
+     * permesso della modifica («Modifica anagrafiche», `AnagraficaPolicy::update`). Gli agenti la raggiungono come le altre
+     * rotte del pannello, e il ponte la scrive nel registro delle azioni (`AutenticaAgente`).
+     *
+     * Si torna alla pagina da cui si è premuto il pulsante (la scheda o il modulo di modifica); senza una pagina di
+     * provenienza, come per un agente, al modulo di modifica, che chi ha questo permesso può aprire.
+     */
+    public function verificata(Anagrafica $anagrafica): RedirectResponse
+    {
+        Gate::authorize('update', $anagrafica);
+
+        $anagrafica->update(['da_verificare' => null]);
+
+        return redirect()->back(fallback: route('admin.anagrafiche.edit', $anagrafica))->with(
+            $this->flashSuccess('Anagrafica segnata come verificata: il triangolino giallo non compare più.')
+        );
     }
 
     /**

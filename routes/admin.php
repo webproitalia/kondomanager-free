@@ -67,6 +67,11 @@ Route::prefix('admin')->as('admin.')
             'anagrafiche' => 'anagrafica'
         ]);
 
+    // «Segna come verificata» (Web Pro Italia, 02/12/2026): toglie il segno «da verificare» che l'app dei condòmini
+    // mette sulle schede nate da un'iscrizione non riconosciuta. Stesso gruppo e stesso permesso della modifica.
+    Route::patch('anagrafiche/{anagrafica}/verificata', [AnagraficaController::class, 'verificata'])
+        ->name('anagrafiche.verificata');
+
     // La scheda «Documenti» dell'anagrafica, dalla 1.11.0-beta.9: i documenti **della persona** —
     // copia del documento d'identità, deleghe, contratti — che da qui si caricano, si rinominano e
     // si eliminano, come già si fa sulla scheda del fornitore.

@@ -54,7 +54,9 @@ export interface Anagrafica {
   cellulare: string
   note: string
   user_id: string | null
-  condomini: Building[] 
+  /** Il motivo del segno «da verificare» (un possibile doppione nato dall'app dei condòmini); null per una scheda normale. */
+  da_verificare?: string | null
+  condomini: Building[]
 }
 
 export interface AnagraficaWithPivot extends Anagrafica {

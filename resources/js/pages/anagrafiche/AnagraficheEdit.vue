@@ -4,6 +4,7 @@ import { watch, onMounted, computed } from "vue";
 import { Link, Head, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeaderGuide from '@/components/PageHeaderGuide.vue';
+import RiquadroDaVerificare from '@/components/anagrafiche/RiquadroDaVerificare.vue';
 import Alert from '@/components/Alert.vue';
 import { Button } from '@/components/ui/button';
 import { LoaderCircle, Info, User, MapPin, ShieldCheck, Save } from 'lucide-vue-next';
@@ -153,6 +154,10 @@ const submit = () => {
       <div v-if="flashMessage" class="py-3">
         <Alert :key="giroFlash" :message="flashMessage.message" :type="flashMessage.type" />
       </div>
+
+      <!-- Una scheda nata dall'app dei condòmini senza essere riconosciuta: può essere un doppione (Web Pro Italia, 02/12/2026).
+           Il segno non è un campo del modulo: «Salva» non lo manda e non lo tocca, lo toglie solo il pulsante del riquadro. -->
+      <RiquadroDaVerificare v-if="anagrafica.da_verificare" :anagrafica-id="anagrafica.id" :motivo="anagrafica.da_verificare" />
 
       <form @submit.prevent="submit" class="space-y-6">
 

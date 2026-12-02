@@ -40,6 +40,8 @@ class AnagraficaIndexRequest extends FormRequest
             'page'             => ['sometimes', 'integer', 'min:1'],
             'per_page'         => ['sometimes', 'integer'],
             'nome'             => ['sometimes', 'string', 'max:255'],
+            // Solo le schede con il segno «da verificare» (Web Pro Italia, 02/12/2026).
+            'da_verificare'    => ['sometimes', 'nullable', 'boolean'],
         ], self::regoleOrdinamento(array_keys(self::colonneOrdinabili())));
     }
 }

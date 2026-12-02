@@ -31,12 +31,12 @@ const route = (nome: string, parametri?: Record<string, unknown>) => `/${nome}${
 
 const AnagraficheView = (await import('./AnagraficheView.vue')).default;
 
-function scheda() {
+function scheda(daVerificare: string | null = null) {
     return mount(AnagraficheView, {
         props: {
             anagrafica: {
                 id: 7, nome: 'Mario Rossi', indirizzo: 'Via Roma 1', email: 'mario@example.com', email_secondaria: null, pec: null,
-                telefono: null, cellulare: null, codice_fiscale: 'RSSMRA80A01H501U', condomini: [], user: null,
+                telefono: null, cellulare: null, codice_fiscale: 'RSSMRA80A01H501U', condomini: [], user: null, da_verificare: daVerificare,
             },
             immobili: [],
             documenti_count: 0,
@@ -103,5 +103,21 @@ describe('AnagraficheView — «Modifica dati» chiede il permesso del modulo di
         chiGuarda.permessi = ['Accesso pannello amministratore', 'Visualizza anagrafiche', 'Modifica utenti'];
 
         expect(pulsanteModifica().exists()).toBe(false);
+    });
+});
+
+describe('AnagraficheView — il riquadro «Da verificare» (Web Pro Italia, 02/12/2026)', () => {
+    test('una scheda segnata mostra il riquadro con il motivo e «Segna come verificata»; «Modifica dati» resta nell\'intestazione', () => {
+        const pagina = scheda('Iscritto dall\'app dei condòmini il 02/12/2026: Residenza Le Ginestre, Torre A, interno 6 (proprietario).');
+        const riquadro = pagina.find('[data-testid="riquadro-da-verificare"]');
+
+        expect(riquadro.exists()).toBe(true);
+        expect(riquadro.text()).toContain('Residenza Le Ginestre, Torre A, interno 6');
+        expect(riquadro.find('[data-testid="segna-verificata"]').exists()).toBe(true);
+        expect(pagina.find('header a').attributes('href')).toBe('/admin.anagrafiche.edit/7');
+    });
+
+    test('una scheda normale non ha il riquadro', () => {
+        expect(scheda().find('[data-testid="riquadro-da-verificare"]').exists()).toBe(false);
     });
 });
