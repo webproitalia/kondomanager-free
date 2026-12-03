@@ -44,6 +44,10 @@ class SegnalazioneResource extends JsonResource
                 ];
             }),
             'assigned_to'   => new UserResource($this->whenLoaded('assignedTo')),
+            // I fornitori a cui è stata girata («Invia al manutentore»), senza ripetizioni: solo quando l'elenco li ha caricati.
+            'inviata_a'     => $this->whenLoaded('inoltri', fn () => $this->inoltri
+                ->map(fn ($i) => $i->relationLoaded('fornitore') ? $i->fornitore?->ragione_sociale : null)
+                ->filter()->unique()->values()->all()),
             'condominio' => [
                 'option' => new CondominioOptionsResource($this->whenLoaded('condominio')),
                 'full'   => new CondominioResource($this->whenLoaded('condominio')),

@@ -195,6 +195,14 @@ it('i campi sbagliati si rifiutano: fornitore che non c\'è, canale non previsto
     expect(SegnalazioneInoltro::count())->toBe(0);
 });
 
+it('in elenco ogni segnalazione dice a chi è stata girata, senza ripetere lo stesso fornitore', function () {
+    $this->actingAs($this->utente)->post(inoUrl($this->segnalazione), ['fornitore_id' => $this->fornitore->id, 'canale' => 'telefono'])->assertRedirect();
+    $this->actingAs($this->utente)->post(inoUrl($this->segnalazione), ['fornitore_id' => $this->fornitore->id, 'canale' => 'a_voce'])->assertRedirect();
+
+    $this->actingAs($this->utente)->get(route('admin.segnalazioni.index'))
+        ->assertInertia(fn ($pagina) => $pagina->where('segnalazioni.0.inviata_a', [$this->fornitore->ragione_sociale]));
+});
+
 it('a un fornitore cessato non si gira niente: errore con la frase, e niente nel registro', function () {
     $cessato = Fornitore::forceCreate(['ragione_sociale' => 'Ditta Cessata', 'categoria_id' => $this->idraulici->id, 'email' => 'cessata@prova.it', 'stato' => 'cessato']);
 

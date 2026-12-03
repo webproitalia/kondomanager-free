@@ -74,6 +74,10 @@ class SegnalazioneController extends Controller
             validated: $validated
         );
 
+        // «Inviata a»: in elenco ogni segnalazione dice a quali fornitori è stata girata (Web Pro Italia, 03/12/2026).
+        // Caricati in un colpo solo per tutta la pagina; il portale dei condòmini non li carica e non li mostra.
+        $segnalazioni->getCollection()->load(['inoltri.fornitore:id,ragione_sociale']);
+
         // Get stats using the same service
         $stats = $this->segnalazioneService->getSegnalazioniStats();
     

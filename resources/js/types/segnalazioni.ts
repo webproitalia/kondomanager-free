@@ -57,6 +57,8 @@ export interface Segnalazione {
     is_private: boolean;
     is_published: boolean;
     is_approved: boolean;
-    can_comment: boolean; 
+    can_comment: boolean;
+    /** I fornitori a cui è stata girata con «Invia al manutentore» (solo negli elenchi dell'amministratore). */
+    inviata_a?: string[]; 
     anagrafiche: Anagrafica[];
   }

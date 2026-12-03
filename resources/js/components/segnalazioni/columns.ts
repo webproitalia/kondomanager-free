@@ -5,7 +5,7 @@ import DataTableColumnHeader from '@/components/segnalazioni/DataTableColumnHead
 import { priorityConstants, statoConstants } from '@/lib/segnalazioni/constants';
 import { colorePubblicazione, etichettaPrivacy, etichettaStatoPubblicazione, statoPubblicazione } from '@/lib/pubblicazione';
 import { usePermission } from "@/composables/permissions";
-import { Lock, ShieldCheck } from 'lucide-vue-next';
+import { Lock, ShieldCheck, Wrench } from 'lucide-vue-next';
 import { trans } from 'laravel-vue-i18n';
 import type { ColumnDef } from '@tanstack/vue-table';
 import type { Segnalazione } from '@/types/segnalazioni';
@@ -57,12 +57,23 @@ export const columns: ColumnDef<Segnalazione>[] = [
           ])
         : null;
 
+        // «Inviata a»: sotto il titolo, a chi è stata girata (03/12/2026). Così in elenco si vede quali sono già in mano a un fornitore.
+        const inviataA = (segnalazione.inviata_a ?? []).length
+          ? h('div', { class: 'mt-0.5 flex items-center gap-1 text-xs text-amber-700', title: 'Girata con «Invia al manutentore»' }, [
+              h(Wrench, { class: 'h-3 w-3 shrink-0' }),
+              h('span', {}, 'Inviata a ' + (segnalazione.inviata_a ?? []).join(', ')),
+            ])
+          : null;
+
         return h('div', { class: 'flex items-center space-x-2' }, [
           shieldIcon,
-          h(Link, {
-            href: route(generateRoute('segnalazioni.show'), { id: segnalazione.id }),
-            class: 'hover:text-zinc-500 font-bold transition-colors duration-150',
-          }, () => segnalazione.subject)
+          h('div', {}, [
+            h(Link, {
+              href: route(generateRoute('segnalazioni.show'), { id: segnalazione.id }),
+              class: 'hover:text-zinc-500 font-bold transition-colors duration-150',
+            }, () => segnalazione.subject),
+            inviataA,
+          ]),
         ]);
     }
   },
