@@ -20,6 +20,7 @@ use App\Http\Controllers\Fornitori\Documenti\FornitoreDocumentoController;
 use App\Http\Controllers\Anagrafiche\Documenti\AnagraficaDocumentoController;
 use App\Http\Controllers\Fornitori\Categorie\CategoriaFornitoreController;
 use App\Http\Controllers\Fornitori\FornitoreController;
+use App\Http\Controllers\Fornitori\FornitoriRapidiController;
 use App\Http\Controllers\Fornitori\FornitoreSituazioneDebitoriaController;
 use App\Http\Controllers\Newsletter\NewsletterController;
 use App\Http\Controllers\Notifications\NotificationPreferenceController;
@@ -92,6 +93,21 @@ Route::prefix('admin')->as('admin.')
         ->parameters([
             'fornitori' => 'fornitore'
         ]);
+
+    // L'elenco «rapido» dei fornitori (Web Pro Italia, 03/12/2026): i manutentori con i loro recapiti, letti e scritti
+    // con pochi campi (nome, categoria, telefono, cellulare, email, note), in JSON. Il resto della scheda da qui non si
+    // tocca, e non si cancella niente. Sono le stesse tre funzioni che usa l'app dei condòmini da `agenti/esterni/fornitori`:
+    // qui hanno un nome `admin.*`, perché il catalogo degli agenti non elenca le rotte `agenti.*` e gli assistenti le
+    // trovano da qui. Un indirizzo a parte (`fornitori-rapidi`), per non confondersi con la scheda `fornitori/{fornitore}`.
+    Route::get('fornitori-rapidi', [FornitoriRapidiController::class, 'index'])
+        ->name('fornitori.rapidi.index');
+
+    Route::post('fornitori-rapidi', [FornitoriRapidiController::class, 'store'])
+        ->name('fornitori.rapidi.store');
+
+    Route::put('fornitori-rapidi/{fornitore}', [FornitoriRapidiController::class, 'update'])
+        ->whereNumber('fornitore')
+        ->name('fornitori.rapidi.update');
 
     // `only()` e non un `resource` intero: `FornitoreAnagraficaController` implementa **solo**
     // queste quattro azioni. Le altre tre — `show`, `edit`, `update` — puntavano a metodi
