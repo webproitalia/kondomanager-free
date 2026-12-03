@@ -5,7 +5,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import PageHeaderGuide from '@/components/PageHeaderGuide.vue';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Lock, LockOpen, User, CalendarDays, AlertTriangle, Building2, SlidersHorizontal, MessageSquare, Globe, ChevronDown, ChevronUp } from 'lucide-vue-next';
+import { Lock, LockOpen, User, CalendarDays, AlertTriangle, Building2, SlidersHorizontal, MessageSquare, Globe, ChevronDown, ChevronUp, Send } from 'lucide-vue-next';
 import { usePermission } from '@/composables/permissions';
 import { priorityConstants, statoConstants } from '@/lib/segnalazioni/constants';
 import { Permission } from '@/enums/Permission';
@@ -19,6 +19,11 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { colorePubblicazione, etichettaPrivacy, etichettaStatoPubblicazione, statoPubblicazione } from '@/lib/pubblicazione';
 import { argomentiConfermaRendiPubblica, chiaveAutorePerdeLaScheda, chiaveConfermaRendiPubblica, offreRendiPubblica } from '@/lib/segnalazioni/privacy';
 import type { AllegatiConfig, AllegatoItem } from '@/types/allegati';
+import Alert from '@/components/Alert.vue';
+import InviaAlManutentore from '@/components/segnalazioni/InviaAlManutentore.vue';
+import InviataA from '@/components/segnalazioni/InviataA.vue';
+import type { FornitorePerInoltro, Inoltro } from '@/lib/segnalazioni/inoltri';
+import type { Flash } from '@/types/flash';
 
 const props = defineProps<{
   segnalazione: Segnalazione | any;
@@ -34,12 +39,22 @@ const props = defineProps<{
   rendi_pubblica?: {
     autore_perde_la_scheda: boolean;
   };
+  /** «Invia al manutentore» (Web Pro Italia, 03/12/2026): il registro degli invii, dal più vecchio. */
+  inoltri?: Inoltro[];
+  /** Chi può girare la segnalazione a un fornitore: lo stesso permesso della modifica (lo dice il server). */
+  puo_inoltrare?: boolean;
+  /** I fornitori fra cui scegliere, per mestiere e nome; vuoto per chi non può girarla. */
+  fornitori_per_inoltro?: FornitorePerInoltro[];
 }>();  
 
 const { hasPermission, generateRoute } = usePermission();
 
 const page = usePage();
 const currentUserId = computed(() => (page.props.auth as any).user.id);
+
+// «Invia al manutentore»: la finestra, e l'esito che il server dice dopo l'invio (email partita, posta spenta, errore).
+const finestraInoltro = ref(false);
+const flashMessage = computed(() => (page.props.flash as { message?: Flash } | undefined)?.message);
 
 // Estrazione sicura dei metadati da visualizzare nella sidebar
 const priorityItem = computed(() => {
@@ -162,6 +177,17 @@ const pageGuides = computed(() => [
                 </Link>
 
                 <button
+                    v-if="props.puo_inoltrare"
+                    type="button"
+                    data-testid="invia-al-manutentore"
+                    @click="finestraInoltro = true"
+                    class="inline-flex items-center justify-center gap-2 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-sm font-medium text-slate-700 dark:text-slate-300 px-3 py-1.5 h-8 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                    <Send class="w-4 h-4 text-indigo-500" />
+                    <span>Invia al manutentore</span>
+                </button>
+
+                <button
                     v-if="mostraRendiPubblica"
                     type="button"
                     @click="confermaRendiPubblica = true"
@@ -181,6 +207,18 @@ const pageGuides = computed(() => [
             :loading="invioRendiPubblica"
             variant="warning"
             @confirm="rendiPubblica"
+        />
+
+        <!-- L'esito di «Invia al manutentore»: email partita, posta spenta, errore del server di posta. -->
+        <div v-if="flashMessage" :key="flashMessage.message">
+            <Alert :message="flashMessage.message" :type="flashMessage.type" />
+        </div>
+
+        <InviaAlManutentore
+            v-if="props.puo_inoltrare"
+            v-model:open="finestraInoltro"
+            :segnalazione-id="props.segnalazione.id"
+            :fornitori="props.fornitori_per_inoltro || []"
         />
 
         <div class="space-y-6">
@@ -340,6 +378,15 @@ const pageGuides = computed(() => [
                     </Card>
                 </div>
             </div>
+
+            <!-- «Inviata a»: il registro degli invii al manutentore. C'è per chi può girarla, e per tutti quando è già stata girata. -->
+            <InviataA
+                v-if="props.puo_inoltrare || (props.inoltri || []).length > 0"
+                :segnalazione-id="props.segnalazione.id"
+                :inoltri="props.inoltri || []"
+                :puo-inoltrare="!!props.puo_inoltrare"
+                @invia="finestraInoltro = true"
+            />
 
             <!-- Seconda riga: due colonne affiancate su tutta la larghezza (prima i Commenti, poi gli Allegati) -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">

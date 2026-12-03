@@ -27,6 +27,7 @@ use App\Http\Controllers\Quaderno\QuadernoController;
 use App\Http\Controllers\Segnalazioni\CommentoController;
 use App\Http\Controllers\Segnalazioni\SegnalazioneApprovalController;
 use App\Http\Controllers\Segnalazioni\SegnalazioneController;
+use App\Http\Controllers\Segnalazioni\SegnalazioneInoltroController;
 use App\Http\Controllers\Segnalazioni\SegnalazioneRendiPubblicaController;
 use App\Http\Middleware\CheckForPendingUpdates;
 use Illuminate\Support\Facades\Route;
@@ -284,6 +285,24 @@ Route::prefix('admin')->as('admin.')
 
     Route::post('segnalazioni/{segnalazione}/toggle-resolve', [SegnalazioneController::class, 'toggleResolve'])
         ->name('segnalazioni.toggleResolve');
+
+    /*
+    |--------------------------------------------------------------------------
+    | «Invia al manutentore» (Web Pro Italia, 03/12/2026)
+    |--------------------------------------------------------------------------
+    | Dalla scheda di una segnalazione l'amministratore la gira a un fornitore dell'elenco: l'email parte dal gestionale,
+    | oppure resta la sola annotazione («l'ho avvisato io»). Un registro solo, qui: chi fa l'azione manda il messaggio,
+    | l'altra parte (l'app dei condòmini) riceve solo l'annotazione. Stesso gruppo e stesso permesso della modifica di
+    | una segnalazione; gli assistenti con una chiave le chiamano come le altre rotte del pannello.
+    */
+    Route::get('segnalazioni/{segnalazione}/inoltri/proposta', [SegnalazioneInoltroController::class, 'proposta'])
+        ->name('segnalazioni.inoltri.proposta');
+
+    Route::post('segnalazioni/{segnalazione}/inoltri', [SegnalazioneInoltroController::class, 'store'])
+        ->name('segnalazioni.inoltri.store');
+
+    Route::delete('segnalazioni/{segnalazione}/inoltri/{inoltro}', [SegnalazioneInoltroController::class, 'destroy'])
+        ->name('segnalazioni.inoltri.destroy');
 
     Route::get('settings/notifications', [NotificationPreferenceController::class, 'index'])
         ->name('settings.notifications.index');

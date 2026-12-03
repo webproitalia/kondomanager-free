@@ -298,7 +298,40 @@ it('resta rieseguibile dopo un\'interruzione a metà', function (string $file) {
     '2026_12_01_100000_create_quaderno_voci_table',
     // Web Pro Italia, 02/12/2026: il segno «da verificare» sulle anagrafiche — una colonna, aggiunta solo se non c'è.
     '2026_12_02_100000_add_da_verificare_to_anagrafiche_table',
+    // Web Pro Italia, 03/12/2026: il registro degli invii al manutentore — la tabella, due indici (uno unico: origine più riferimento
+    // esterno) e tre chiavi esterne (CASCADE, RESTRICT, SET NULL), sei statement su MySQL, ognuno con la sua guardia. Lo stato a metà
+    // lo prova il test sotto.
+    '2026_12_03_100000_create_segnalazione_inoltri_table',
 ]);
+
+it('la migrazione del registro degli invii al manutentore interrotta dopo la tabella si riprende e mette gli indici e le chiavi', function () {
+    $path = database_path('migrations/2026_12_03_100000_create_segnalazione_inoltri_table.php');
+    expect(file_exists($path))->toBeTrue('Migrazione non trovata: 2026_12_03_100000_create_segnalazione_inoltri_table');
+    $migration = require $path;
+
+    $indici = fn () => collect(Schema::getIndexes('segnalazione_inoltri'))->pluck('name')->filter(fn ($n) => str_starts_with($n, 'segnalazione_inoltri_'))->sort()->values()->all();
+    $chiavi = fn () => collect(Schema::getForeignKeys('segnalazione_inoltri'))->map(fn ($k) => implode(',', $k['columns']).'>'.$k['foreign_table'].' '.strtolower((string) $k['on_delete']))->sort()->values()->all();
+    $pieno = [$indici(), $chiavi()];
+
+    expect($pieno[0])->toBe(['segnalazione_inoltri_origine_rif_unique', 'segnalazione_inoltri_segnalazione_index'])
+        ->and($pieno[1])->toBe(['creato_da>users set null', 'fornitore_id>fornitori restrict', 'segnalazione_id>segnalazioni cascade']);
+
+    // Lo stato a metà: la tabella c'è, indici e chiavi esterne no.
+    Schema::table('segnalazione_inoltri', function (\Illuminate\Database\Schema\Blueprint $table) {
+        foreach (['segnalazione_id', 'fornitore_id', 'creato_da'] as $colonna) {
+            $table->dropForeign([$colonna]);
+        }
+    });
+    Schema::table('segnalazione_inoltri', function (\Illuminate\Database\Schema\Blueprint $table) {
+        $table->dropUnique('segnalazione_inoltri_origine_rif_unique');
+        $table->dropIndex('segnalazione_inoltri_segnalazione_index');
+    });
+    expect($chiavi())->toBe([])->and($indici())->toBe([]);
+
+    $migration->up();
+
+    expect([$indici(), $chiavi()])->toEqual($pieno);
+});
 
 it('la migrazione del quaderno di lavoro interrotta dopo la tabella si riprende e mette gli indici e le chiavi', function () {
     $path = database_path('migrations/2026_12_01_100000_create_quaderno_voci_table.php');

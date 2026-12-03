@@ -31,6 +31,11 @@ use Throwable;
  *     comunicazione pubblicata in bacheca e un cambiamento nelle anagrafiche partono anche loro verso il sistema
  *     esterno (vedi AvvisaSistemaEsterno): così l'app dei condòmini e il gestionale hanno le stesse cose.
  *
+ *  4. GLI INVII AL MANUTENTORE (03/12/2026). Il registro degli invii è uno solo, nel gestionale: quando qui si gira
+ *     una segnalazione collegata a un fornitore, o si toglie un'annotazione, parte lo stesso avviso «è cambiata», anche
+ *     se lo stato resta quello. Il sistema esterno si rimette in pari e legge l'annotazione: non manda niente al
+ *     fornitore, perché il messaggio l'ha già mandato chi ha fatto l'azione.
+ *
  * Niente di tutto questo deve poter far fallire un salvataggio: gli errori si registrano.
  */
 class SegnalazioneCollegataObserver
@@ -113,6 +118,12 @@ class SegnalazioneCollegataObserver
                 $this->avvisa($segnalazione, 'segnalazione.cambiata');
             }
         });
+    }
+
+    /** Il registro degli invii al manutentore di una segnalazione è cambiato qui (un invio nuovo, un'annotazione tolta). Vedi il punto 4. */
+    public function inoltriCambiati(Segnalazione $segnalazione): void
+    {
+        $this->senzaRompere(fn () => $this->avvisa($segnalazione, 'segnalazione.cambiata'));
     }
 
     private function inbox(Segnalazione $s): void

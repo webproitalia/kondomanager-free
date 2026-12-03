@@ -21,6 +21,8 @@ use RuntimeException;
  * Eventi:
  *  - segnalazione.cambiata / segnalazione.eliminata: una segnalazione già collegata è cambiata qui. Solo l'avviso:
  *    il sistema esterno si rimette in pari da sé (PUT /agenti/esterni/{sorgente}/segnalazioni/{riferimento}).
+ *    «Cambiata» vale anche per il registro degli invii al manutentore (03/12/2026): un invio fatto qui, o
+ *    un'annotazione tolta. Il sistema esterno lo legge nella risposta (`inoltri`) e non manda niente al fornitore.
  *  - segnalazione.nata: una segnalazione creata QUI, non ancora collegata: porta i suoi dati, il sistema esterno la
  *    crea da sé e poi la «adotta» con la stessa chiamata (campo kondo_id).
  *  - comunicazione.cambiata / comunicazione.eliminata: una comunicazione della bacheca, con i suoi dati.

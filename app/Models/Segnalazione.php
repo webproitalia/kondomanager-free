@@ -332,4 +332,13 @@ class Segnalazione extends Model implements Commentable
     {
         return $this->belongsTo(Condominio::class);
     }
+
+    /**
+     * Il registro degli invii al manutentore, dal più vecchio (Web Pro Italia, 03/12/2026): a quale fornitore è stata
+     * girata la segnalazione, come e da chi. Un registro solo, qui: ci scrivono il gestionale e l'app dei condòmini.
+     */
+    public function inoltri()
+    {
+        return $this->hasMany(SegnalazioneInoltro::class)->orderBy('created_at')->orderBy('id');
+    }
 }

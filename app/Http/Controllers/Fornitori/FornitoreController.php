@@ -19,6 +19,7 @@ use App\Http\Resources\Fornitore\FornitoreResource;
 use App\Models\Anagrafica;
 use App\Models\CategoriaFornitore;
 use App\Models\Fornitore;
+use App\Models\SegnalazioneInoltro;
 use App\Traits\HandleFlashMessages;
 use App\Traits\PaginaElenco;
 use Inertia\Inertia;
@@ -371,6 +372,15 @@ class FornitoreController extends Controller
             if ($fornitore->fatture()->exists()) {
                 return back()->with(
                    $this->flashError(__('fornitori.error_delete_has_invoices'))
+                );
+            }
+
+            // 1-bis. IL REGISTRO DEGLI INVII AL MANUTENTORE (Web Pro Italia, 03/12/2026)
+            // Un fornitore a cui è stata girata una segnalazione resta nel registro: la base dati rifiuterebbe
+            // l'eliminazione (chiave RESTRICT su `segnalazione_inoltri`), e qui lo si dice con una frase.
+            if (SegnalazioneInoltro::where('fornitore_id', $fornitore->id)->exists()) {
+                return back()->with(
+                    $this->flashError('Impossibile eliminare: a questo fornitore sono state girate delle segnalazioni, e l\'invio resta nel registro. Se non lavora più per te, modifica lo "Stato" in "Cessato".')
                 );
             }
 

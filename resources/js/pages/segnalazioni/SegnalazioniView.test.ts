@@ -151,3 +151,68 @@ describe('SegnalazioniView — «Rendi pubblica» chiede conferma prima del coma
         expect(pulsante(montaConAzioni({}))).toBeUndefined();
     });
 });
+
+describe('SegnalazioniView — «Invia al manutentore» (Web Pro Italia, 03/12/2026)', () => {
+    // Chi può girare la segnalazione lo dice il server (`puo_inoltrare`, lo stesso permesso della modifica): la pagina
+    // mostra il pulsante, la finestra e la sezione «Inviata a». Gli altri leggono il registro solo se c'è qualcosa.
+    const invio = { id: 1, fornitore: { id: 7, nome: 'Termoidraulica Bianchi', categoria: 'Idraulico' }, canale: 'email', esito_invio: 'inviata', messaggio: null, quando: '2026-12-03T10:30:00', da: 'Giulia', origine: 'gestionale' };
+    const fornitori = [{ id: 7, nome: 'Termoidraulica Bianchi', categoria: 'Idraulico', ha_email: true, ha_telefono: true }];
+
+    function montaConAzioni(altreProps: Record<string, unknown>) {
+        return shallowMount(SegnalazioniView, {
+            props: {
+                ...altreProps,
+                segnalazione: {
+                    id: 9, subject: 'Perdita in cantina', description: 'Sotto la scala B', priority: 'alta', stato: 'aperta', is_private: false,
+                    is_published: true, is_approved: true, is_locked: false, created_at: 'ieri', created_by: { user: { name: 'mrossi' }, anagrafica: { nome: 'Mario Rossi' } },
+                    condominio: { option: { value: 3, label: 'Condominio Aurora' }, full: { nome: 'Condominio Aurora' } }, anagrafiche: [], commenti: [], commentiInAttesa: [],
+                },
+                commenti_config: { can_comment: true, can_create: true, can_moderate: true, can_publish: true },
+            },
+            global: { renderStubDefaultSlot: true, mocks: { route: (n: string) => `/${n}` }, stubs: { PageHeaderGuide: { template: '<div><slot name="actions" /></div>' } } },
+        });
+    }
+
+    const finestra = (pagina: ReturnType<typeof montaConAzioni>) => pagina.findComponent({ name: 'InviaAlManutentore' });
+    const sezione = (pagina: ReturnType<typeof montaConAzioni>) => pagina.findComponent({ name: 'InviataA' });
+
+    test('chi può girarla ha il pulsante, che apre la finestra con l\'elenco dei fornitori, e la sezione «Inviata a» anche vuota', async () => {
+        const pagina = montaConAzioni({ puo_inoltrare: true, inoltri: [], fornitori_per_inoltro: fornitori });
+
+        expect(finestra(pagina).props('open')).toBe(false);
+        expect(finestra(pagina).props('fornitori')).toEqual(fornitori);
+        expect(finestra(pagina).props('segnalazioneId')).toBe(9);
+
+        await pagina.find('[data-testid="invia-al-manutentore"]').trigger('click');
+        expect(finestra(pagina).props('open')).toBe(true);
+
+        expect(sezione(pagina).props()).toMatchObject({ segnalazioneId: 9, inoltri: [], puoInoltrare: true });
+    });
+
+    test('anche il pulsante della sezione apre la finestra', async () => {
+        const pagina = montaConAzioni({ puo_inoltrare: true, inoltri: [invio], fornitori_per_inoltro: fornitori });
+
+        sezione(pagina).vm.$emit('invia');
+        await pagina.vm.$nextTick();
+
+        expect(finestra(pagina).props('open')).toBe(true);
+    });
+
+    test('chi non può girarla non ha né il pulsante né la finestra; il registro lo legge solo se c\'è qualcosa', () => {
+        const senza = montaConAzioni({ puo_inoltrare: false, inoltri: [], fornitori_per_inoltro: [] });
+        expect(senza.find('[data-testid="invia-al-manutentore"]').exists()).toBe(false);
+        expect(finestra(senza).exists()).toBe(false);
+        expect(sezione(senza).exists()).toBe(false);
+
+        const conRegistro = montaConAzioni({ puo_inoltrare: false, inoltri: [invio], fornitori_per_inoltro: [] });
+        expect(finestra(conRegistro).exists()).toBe(false);
+        expect(sezione(conRegistro).props()).toMatchObject({ inoltri: [invio], puoInoltrare: false });
+    });
+
+    test('una pagina che non riceve queste props (una versione precedente del server) resta com\'era', () => {
+        const pagina = montaConAzioni({});
+
+        expect(pagina.find('[data-testid="invia-al-manutentore"]').exists()).toBe(false);
+        expect(sezione(pagina).exists()).toBe(false);
+    });
+});

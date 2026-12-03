@@ -21,6 +21,7 @@ use App\Models\Evento;
 use App\Models\Segnalazione;
 use App\Services\Allegati\AllegatoService;
 use App\Services\SegnalazioneService;
+use App\Services\Segnalazioni\InoltriAlManutentore;
 use App\Support\Allegati\RegoleAllegati;
 use App\Traits\HandleFlashMessages;
 use App\Traits\PaginaElenco;
@@ -227,6 +228,9 @@ class SegnalazioneController extends Controller
             $segnalazioneCaricata->load('commentiInAttesa.autore.anagrafica');
         }
 
+        $inoltri = app(InoltriAlManutentore::class);
+        $puoInoltrare = Gate::forUser($user)->allows('update', $segnalazione);
+
         return Inertia::render('segnalazioni/SegnalazioniView', [
             'segnalazione' => new SegnalazioneResource($segnalazioneCaricata),
             'commenti_config' => [
@@ -248,6 +252,11 @@ class SegnalazioneController extends Controller
                 'admin'
             ),
             'allegati_config' => RegoleAllegati::configScheda($user, $segnalazioneCaricata),
+            // «Invia al manutentore» (Web Pro Italia, 03/12/2026): il registro degli invii lo legge chi apre la scheda;
+            // l'elenco fra cui scegliere arriva solo a chi può girarla (lo stesso permesso della modifica).
+            'inoltri' => $inoltri->registro($segnalazioneCaricata),
+            'puo_inoltrare' => $puoInoltrare,
+            'fornitori_per_inoltro' => $puoInoltrare ? $inoltri->fornitoriPerScelta() : [],
         ]);
     }
 
