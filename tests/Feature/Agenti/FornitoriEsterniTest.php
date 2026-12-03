@@ -313,7 +313,8 @@ describe('per gli assistenti: le stesse funzioni con un nome del pannello, nel c
             'metodi' => ['POST'], 'percorso' => '/admin/segnalazioni/{segnalazione}/inoltri', 'parametri' => ['segnalazione'], 'scrive' => true, 'consentita' => true,
             'modulo' => 'InoltraSegnalazioneRequest',
             'campi' => [
-                'fornitore_id' => ['required', 'integer', 'exists:fornitori,id'],
+                // «controllo» = la regola che accetta solo un fornitore attivo
+                'fornitore_id' => ['required', 'integer', 'exists:fornitori,id', 'controllo'],
                 'canale' => ['required', 'string', 'in:"email","whatsapp","telefono","pec","a_voce","altro"'],
                 'messaggio' => ['nullable', 'string', 'max:5000'],
                 'invia_email' => ['nullable', 'boolean'],
