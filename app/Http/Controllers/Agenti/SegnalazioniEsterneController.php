@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Agenti;
 
 use App\Http\Controllers\Controller;
 use App\Models\Condominio;
+use App\Models\SegnalazioneInoltro;
 use App\Services\Agenti\SegnalazioniEsterne;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Il punto d'ingresso per un sistema esterno che tiene allineate le sue segnalazioni con il gestionale (Web Pro
@@ -55,6 +57,19 @@ class SegnalazioniEsterneController extends Controller
             'commenti.*.foto'            => ['nullable', 'integer'],
             'commenti.*.kondo_id'        => ['nullable', 'integer'],
             'kondo_id'                   => ['nullable', 'integer'],
+            // Gli invii al manutentore fatti nel sistema esterno (03/12/2026): arrivano qui come annotazioni, e da qui
+            // non parte nessun messaggio. Un `fornitore_id` che non esiste non fa fallire la chiamata: quella riga si
+            // salta e torna in `inoltri_saltati`. `inoltri_tolti`: i riferimenti degli invii tolti di là.
+            'inoltri'                    => ['nullable', 'array', 'max:200'],
+            'inoltri.*.rif'              => ['required', 'string', 'max:100'],
+            'inoltri.*.fornitore_id'     => ['required', 'integer'],
+            'inoltri.*.canale'           => ['required', 'string', Rule::in(SegnalazioneInoltro::CANALI)],
+            'inoltri.*.quando'           => ['nullable', 'date'],
+            'inoltri.*.da'               => ['nullable', 'string', 'max:255'],
+            'inoltri.*.messaggio'        => ['nullable', 'string', 'max:5000'],
+            'inoltri.*.esito_invio'      => ['nullable', 'string', Rule::in(SegnalazioneInoltro::ESITI)],
+            'inoltri_tolti'              => ['nullable', 'array', 'max:200'],
+            'inoltri_tolti.*'            => ['string', 'max:100'],
         ]);
 
         return response()->json($servizio->sincronizza($sorgente, $riferimento, $dati, $request->user()));

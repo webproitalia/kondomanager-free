@@ -6,7 +6,9 @@ use App\Models\Anagrafica;
 use App\Models\CollegamentoEsterno;
 use App\Models\Commento;
 use App\Models\Condominio;
+use App\Models\Fornitore;
 use App\Models\Segnalazione;
+use App\Models\SegnalazioneInoltro;
 use App\Models\User;
 use App\Services\CommentoEventoService;
 use Illuminate\Support\Carbon;
@@ -30,6 +32,27 @@ use Illuminate\Validation\ValidationException;
  *
  * Vocabolario della chiamata: stato `aperta` · `in_lavorazione` · `chiusa`; urgenza sì/no.
  * Nel gestionale: stato `aperta` · `in lavorazione` · `chiusa`; priorità bassa/media/alta/urgente.
+ *
+ * GLI INVII AL MANUTENTORE (03/12/2026). La segnalazione si può girare a un fornitore sia dal gestionale («Invia al
+ * manutentore») sia dal sistema esterno. La regola: UN REGISTRO SOLO, NEL GESTIONALE (`segnalazione_inoltri`). Chi fa
+ * l'azione manda il messaggio al fornitore; l'altra parte riceve solo l'annotazione e non manda niente. Così la stessa
+ * richiesta non arriva due volte al fornitore.
+ *  - Nella RISPOSTA c'è sempre `inoltri`: tutto il registro della segnalazione, dal più vecchio:
+ *    `[{id, rif, origine, fornitore: {id, nome, categoria}, canale, esito_invio, quando, da}]`. `origine` è `gestionale`
+ *    per gli invii fatti qui, oppure il nome del sistema esterno; `rif` è il riferimento di là (null per quelli nati
+ *    qui). Il sistema esterno li mostra e basta: per quelli del gestionale il messaggio è già partito da qui.
+ *  - Nel CORPO il sistema esterno può mandare `inoltri` (facoltativo), gli invii fatti di là:
+ *    `[{rif, fornitore_id, canale, quando, da, messaggio, esito_invio}]`. `rif` e `canale` sono obbligatori;
+ *    `fornitore_id` è l'id del fornitore nel gestionale (l'elenco si legge da `GET agenti/esterni/fornitori`);
+ *    `esito_invio`, se manca, vale `non_inviata`. Per ognuno: si crea la riga se non ce n'è già una con la stessa
+ *    origine (la sorgente) e lo stesso `rif`; se c'è non si tocca e non si duplica: rimandare lo stesso invio non fa
+ *    danni. DA QUI NON PARTE MAI UN'EMAIL per questi invii: l'ha già mandata il sistema esterno.
+ *  - Un invio che non si può scrivere (il `fornitore_id` non esiste, il `rif` è già di un'altra segnalazione) si salta
+ *    e torna in `inoltri_saltati` (`[{rif, motivo}]`), senza far fallire il resto della sincronizzazione.
+ *  - `inoltri_tolti: ["rif", …]`: il sistema esterno toglie i SUOI invii (stessa origine, quei riferimenti, questa
+ *    segnalazione). Quelli nati nel gestionale si tolgono solo dal gestionale, e viceversa.
+ *  - Lo stato non si forza: un invio che arriva da fuori non porta «in lavorazione» una segnalazione aperta. Lo stato
+ *    lo manda il sistema esterno, e vale la regola di sopra.
  */
 class SegnalazioniEsterne
 {
@@ -167,6 +190,7 @@ class SegnalazioniEsterne
         }
 
         $commenti = $this->commenti($sorgente, $segnalazione, $d['commenti'] ?? [], $utente);
+        [$inoltri, $inoltriSaltati] = $this->inoltri($sorgente, $segnalazione, $d, $utente);
 
         return [
             'id'              => $segnalazione->id,
@@ -178,6 +202,8 @@ class SegnalazioniEsterne
             'persona_trovata' => $persona ? ['id' => $persona->id, 'nome' => $persona->nome] : null,
             'url'             => route('admin.segnalazioni.show', $segnalazione->id),
             'commenti'        => $commenti,
+            'inoltri'         => $inoltri,
+            'inoltri_saltati' => $inoltriSaltati,
         ];
     }
 
@@ -349,5 +375,96 @@ class SegnalazioniEsterne
                 'autore' => $c->autore?->name ?? 'Amministratore',
                 'quando' => $c->created_at?->toIso8601String(),
             ])->values()->all();
+    }
+
+    /**
+     * Gli invii al manutentore: quelli fatti nel sistema esterno e non ancora arrivati diventano righe del registro (mai
+     * un'email da qui: il messaggio l'ha già mandato lui), quelli che ha tolto si tolgono, e torna indietro il registro
+     * intero della segnalazione. Vedi il commento in testa alla classe.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>} il registro e gli invii saltati
+     */
+    private function inoltri(string $sorgente, Segnalazione $segnalazione, array $d, User $utente): array
+    {
+        $saltati = [];
+        $inArrivo = array_values(array_filter((array) ($d['inoltri'] ?? []), 'is_array'));
+        $tolti = array_values(array_unique(array_filter(array_map(fn ($r) => trim((string) $r), (array) ($d['inoltri_tolti'] ?? [])), fn ($r) => $r !== '')));
+
+        // Tolti di là: solo i suoi (stessa origine) e solo di questa segnalazione.
+        if ($tolti !== []) {
+            SegnalazioneInoltro::where('segnalazione_id', $segnalazione->id)->where('origine', $sorgente)
+                ->whereIn('riferimento_esterno', $tolti)->delete();
+        }
+
+        $rif = fn (array $i) => trim((string) ($i['rif'] ?? ''));
+        $gia = SegnalazioneInoltro::where('origine', $sorgente)
+            ->whereIn('riferimento_esterno', array_map($rif, $inArrivo) ?: [''])
+            ->pluck('segnalazione_id', 'riferimento_esterno');
+
+        foreach ($inArrivo as $i) {
+            $r = $rif($i);
+
+            if ($r === '' || in_array($r, $tolti, true)) {
+                continue;
+            }
+
+            // Un sistema esterno non può firmare i suoi invii come nati qui: quelli si tolgono dal gestionale.
+            if ($sorgente === SegnalazioneInoltro::ORIGINE_GESTIONALE) {
+                $saltati[] = ['rif' => $r, 'motivo' => 'Il nome «gestionale» è riservato agli invii fatti nel gestionale: il sistema esterno deve avere un altro nome.'];
+
+                continue;
+            }
+
+            // C'è già: non si modifica e non si duplica. Se è di un'altra segnalazione il riferimento è sbagliato, e lo si dice.
+            if ($gia->has($r)) {
+                if ((int) $gia[$r] !== (int) $segnalazione->id) {
+                    $saltati[] = ['rif' => $r, 'motivo' => 'Questo riferimento è già usato per un invio di un\'altra segnalazione.'];
+                }
+
+                continue;
+            }
+
+            $fornitore = Fornitore::find((int) ($i['fornitore_id'] ?? 0));
+            if (! $fornitore) {
+                $saltati[] = ['rif' => $r, 'motivo' => 'Il fornitore '.(int) ($i['fornitore_id'] ?? 0).' non c\'è nell\'elenco dei fornitori del gestionale.'];
+
+                continue;
+            }
+
+            $testo = trim(strip_tags((string) ($i['messaggio'] ?? '')));
+            $autore = trim((string) ($i['da'] ?? ''));
+
+            $inoltro = new SegnalazioneInoltro([
+                'segnalazione_id'     => $segnalazione->id,
+                'fornitore_id'        => $fornitore->id,
+                'canale'              => in_array($i['canale'] ?? null, SegnalazioneInoltro::CANALI, true) ? $i['canale'] : 'altro',
+                'messaggio'           => $testo !== '' ? $testo : null,
+                'esito_invio'         => in_array($i['esito_invio'] ?? null, SegnalazioneInoltro::ESITI, true) ? $i['esito_invio'] : SegnalazioneInoltro::ESITO_NON_INVIATA,
+                'origine'             => $sorgente,
+                'riferimento_esterno' => $r,
+                'creato_da'           => $utente->id,
+                'autore_nome'         => $autore !== '' ? Str::limit($autore, 250, '') : null,
+            ]);
+            if (! empty($i['quando'])) {
+                $inoltro->created_at = Carbon::parse($i['quando'])->setTimezone(config('app.timezone'));
+                $inoltro->updated_at = $inoltro->created_at;
+            }
+            $inoltro->save();
+            $gia->put($r, $segnalazione->id);
+        }
+
+        $registro = $segnalazione->inoltri()->with(['fornitore.categoria:id,name', 'autore:id,name'])->get()
+            ->map(fn (SegnalazioneInoltro $i) => [
+                'id'          => $i->id,
+                'rif'         => $i->riferimento_esterno,
+                'origine'     => $i->origine,
+                'fornitore'   => $i->fornitoreInBreve(),
+                'canale'      => $i->canale,
+                'esito_invio' => $i->esito_invio,
+                'quando'      => $i->created_at?->toIso8601String(),
+                'da'          => $i->nomeAutore(),
+            ])->values()->all();
+
+        return [$registro, $saltati];
     }
 }
