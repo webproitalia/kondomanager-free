@@ -114,6 +114,36 @@ it('con la posta accesa manda l\'email al fornitore giusto, scrive il registro e
         ->and($this->segnalazione->fresh()->updated_by)->toBe($this->utente->id);
 });
 
+it('l\'email al manutentore porta in testa e in fondo lo studio, non il programma, e non porta al gestionale', function () {
+    config(['app.name' => 'Programma Di Prova', 'app.url' => 'https://gestionale.prova.it', 'mail.from.name' => 'Mittente Della Posta']);
+    $impostazioni = app(PrintSettings::class);
+    $impostazioni->studio_nome = 'Studio Verdi – Amministrazioni condominiali';
+    $impostazioni->studio_indirizzo = 'Via Roma 1 – 65100 Pescara';
+    $impostazioni->studio_telefono = '085 123456';
+    $impostazioni->studio_email = 'studio@prova.it';
+    $impostazioni->save();
+
+    $posta = (new RichiestaInterventoNotification('Richiesta di intervento · Condominio Aurora · Perdita', "Buongiorno.\nC'è una perdita.", 'Aurora'))->toMail(new AnonymousNotifiable);
+    $html = (string) $posta->render();
+    $testa = Illuminate\Support\Str::between($html, '<td class="header"', '</td>');
+    $fondo = Illuminate\Support\Str::between($html, 'class="content-cell-footer"', '</td>');
+
+    expect($posta->markdown)->toBe('mail.richiesta-intervento')
+        ->and($testa)->toContain('Studio Verdi – Amministrazioni condominiali')->not->toContain('<a ')
+        ->and($fondo)->toContain('Studio Verdi – Amministrazioni condominiali · Via Roma 1 – 65100 Pescara · Tel. 085 123456 · studio@prova.it')
+        ->and($html)->toContain('Richiesta di intervento')->toContain('una perdita.')->toContain('Cordiali saluti, Studio Verdi')
+        ->not->toContain('Programma Di Prova')->not->toContain('gestionale.prova.it')->not->toContain('open source')->not->toContain('Mittente Della Posta');
+
+    // Senza un nome dello studio nelle impostazioni di stampa vale il nome del mittente della posta.
+    $impostazioni->studio_nome = null;
+    $impostazioni->studio_indirizzo = null;
+    $impostazioni->studio_telefono = null;
+    $impostazioni->studio_email = null;
+    $impostazioni->save();
+
+    expect(RichiestaInterventoNotification::chiScrive())->toBe(['intestazione' => 'Mittente Della Posta', 'piede' => 'Mittente Della Posta']);
+});
+
 it('senza testo manda quello proposto: condominio e indirizzo, problema senza la coda dell\'app, persona da contattare', function () {
     $this->actingAs($this->utente)->post(inoUrl($this->segnalazione), ['fornitore_id' => $this->fornitore->id, 'canale' => 'email'])->assertRedirect();
 

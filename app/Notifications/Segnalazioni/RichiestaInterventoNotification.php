@@ -19,6 +19,10 @@ use Illuminate\Notifications\Messages\MailMessage;
  * - **Il testo** è quello scritto nella finestra (o il testo proposto): una riga del testo, un capoverso dell'email.
  *   Dentro c'è la descrizione scritta da chi ha segnalato: arriva come testo, senza collegamenti né immagini.
  * - **Rispondere**: se nelle impostazioni di stampa c'è l'email di chi amministra, la risposta va lì.
+ * - **Chi scrive**: in testa e in fondo all'email c'è lo studio (nome, indirizzo, telefono, email delle impostazioni
+ *   di stampa), non il nome del programma, e l'intestazione non porta al gestionale: il manutentore deve capire a
+ *   colpo d'occhio da chi arriva la richiesta, e nel gestionale non entra. Senza un nome dello studio vale il nome
+ *   del mittente della posta.
  */
 class RichiestaInterventoNotification extends LocalizedNotification
 {
@@ -36,7 +40,8 @@ class RichiestaInterventoNotification extends LocalizedNotification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $messaggio = (new MailMessage)->subject($this->oggetto)->greeting('Richiesta di intervento');
+        $messaggio = (new MailMessage)->subject($this->oggetto)->greeting('Richiesta di intervento')
+            ->markdown('mail.richiesta-intervento', self::chiScrive());
 
         foreach (self::righe($this->testo) as $riga) {
             $messaggio->line($riga);
@@ -51,6 +56,27 @@ class RichiestaInterventoNotification extends LocalizedNotification
             ($chiScrive['nome'] !== null ? $chiScrive['nome'].', amministratore' : 'l\'amministratore')
             .' del '.TestiLettere::condominioConNome($this->condominio, 'condominio')
         ));
+    }
+
+    /**
+     * Lo studio come lo legge il manutentore: il nome in testa all'email, e in fondo nome, indirizzo, telefono, email.
+     *
+     * @return array{intestazione: string, piede: string}
+     */
+    public static function chiScrive(): array
+    {
+        $studio = CartaDiStampa::studio();
+        $mittente = trim((string) config('mail.from.name'));
+        $nome = self::nomeComeTesto($studio['nome'] ?? ($mittente !== '' ? $mittente : (string) config('app.name')));
+
+        $piede = array_filter([
+            $nome,
+            $studio['indirizzo'] !== null ? self::testoComeTesto($studio['indirizzo']) : null,
+            $studio['telefono'] !== null ? 'Tel. '.self::testoComeTesto($studio['telefono']) : null,
+            $studio['email'] !== null ? self::testoComeTesto($studio['email']) : null,
+        ]);
+
+        return ['intestazione' => $nome, 'piede' => implode(' · ', $piede)];
     }
 
     /**
