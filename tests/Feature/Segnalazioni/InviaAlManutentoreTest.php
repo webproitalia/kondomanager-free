@@ -195,6 +195,15 @@ it('i campi sbagliati si rifiutano: fornitore che non c\'è, canale non previsto
     expect(SegnalazioneInoltro::count())->toBe(0);
 });
 
+it('a un fornitore cessato non si gira niente: errore con la frase, e niente nel registro', function () {
+    $cessato = Fornitore::forceCreate(['ragione_sociale' => 'Ditta Cessata', 'categoria_id' => $this->idraulici->id, 'email' => 'cessata@prova.it', 'stato' => 'cessato']);
+
+    $this->actingAs($this->utente)->post(inoUrl($this->segnalazione), ['fornitore_id' => $cessato->id, 'canale' => 'email'])
+        ->assertSessionHasErrors(['fornitore_id' => 'Questo fornitore risulta «cessato»: la segnalazione si gira solo a un fornitore attivo. Riattivalo dalla sua scheda oppure scegline un altro.']);
+
+    expect(SegnalazioneInoltro::count())->toBe(0);
+});
+
 it('«a voce» è una sola annotazione: nessuna email, «non inviata», e la segnalazione passa lo stesso «in lavorazione»', function () {
     $this->actingAs($this->utente)->post(inoUrl($this->segnalazione), ['fornitore_id' => $this->fornitore->id, 'canale' => 'a_voce', 'messaggio' => 'Passa giovedì mattina.'])
         ->assertRedirect(route('admin.segnalazioni.show', $this->segnalazione->id))

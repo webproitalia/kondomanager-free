@@ -26,7 +26,14 @@ class InoltraSegnalazioneRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fornitore_id' => ['required', 'integer', Rule::exists('fornitori', 'id')],
+            // Solo un fornitore attivo: la finestra non mostra sospesi e cessati, ma un assistente potrebbe mandarne l'id
+            // (Web Pro Italia, 03/12/2026). A una ditta cessata non si gira una richiesta di intervento.
+            'fornitore_id' => ['required', 'integer', Rule::exists('fornitori', 'id'), function (string $campo, mixed $valore, \Closure $no) {
+                $stato = \App\Models\Fornitore::whereKey($valore)->value('stato');
+                if ($stato !== null && $stato !== 'attivo') {
+                    $no("Questo fornitore risulta «{$stato}»: la segnalazione si gira solo a un fornitore attivo. Riattivalo dalla sua scheda oppure scegline un altro.");
+                }
+            }],
             'canale'       => ['required', 'string', Rule::in(SegnalazioneInoltro::CANALI)],
             'messaggio'    => ['nullable', 'string', 'max:5000'],
             'invia_email'  => ['nullable', 'boolean'],
